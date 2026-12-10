@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Anime Ascenders</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com/">
+<link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=Barlow:wght@400;500;600;700;800&amp;display=swap">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1016">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ICON SET: drawn icons used instead of emoji for currencies and HUD, so they look the same on every OS. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#5cc8ff"></path><path d="M2 9h20M9 3l3 6 3-6M12 9v12" stroke="#1d6fa8" stroke-width="1.2" fill="none"></path></symbol>
+    <symbol id="i-reroll" viewBox="0 0 24 24"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="#ffd36b"></path></symbol>
+    <symbol id="i-orb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#b07cff"></circle><circle cx="9" cy="9" r="3" fill="#e2d1ff"></circle></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#ef4b4b"></path></symbol>
+    <symbol id="i-heart-o" viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#3a2a2e"></path></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-5 14v3h10v-3a8 8 0 0 0-5-14z" fill="#cfd6e0"></path><circle cx="9" cy="11" r="2" fill="#151920"></circle><circle cx="15" cy="11" r="2" fill="#151920"></circle></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#f5b83d"></circle><circle cx="12" cy="12" r="6.5" fill="none" stroke="#a8700f" stroke-width="1.4"></circle><path d="M12 7.5v9M14.5 9.5c0-1-1.1-1.6-2.5-1.6s-2.5.7-2.5 1.8c0 2.5 5 1.4 5 3.9 0 1.1-1.1 1.9-2.5 1.9s-2.5-.7-2.5-1.7" stroke="#7a4f06" stroke-width="1.4" fill="none" stroke-linecap="round"></path></symbol>
+    <symbol id="i-candy" viewBox="0 0 24 24"><path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"></path><path d="M9 21V8a4 4 0 0 1 8 0v1" fill="none" stroke="#e74c3c" stroke-width="3.6" stroke-dasharray="2.4 2.6"></path></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"></path></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></symbol>
+  </defs>
+</svg>
+
+<!-- HEAD HUD -->
+<header>
+    <div class="brand"><span class="brand-word">ANIME ASCENDERS</span><span class="brand-ver">Update [Super Festive] v1.4</span></div>
+    <div class="currency-container">
+        <!-- HIDDEN MINIGAME TRIGGER -->
+        <div class="res-box phone-launch-btn" onclick="openPhone()" style="cursor: pointer;" title="Open Phone, your apps &amp; menus (P)"><svg class="ico"><use href="#i-phone"></use></svg><span style="font-size:12px; font-weight:800;">Menu</span></div>
+        <div class="wallet">
+            <div class="res-box" title="Gems"><svg class="ico"><use href="#i-gem"></use></svg><span id="gems-display">0</span></div>
+            <div class="res-box" title="Reroll Shards"><svg class="ico"><use href="#i-reroll"></use></svg><span id="reroll-shards-display">0</span></div>
+            <div class="res-box" id="shards-button" style="cursor: pointer;" title="Spirit Shards"><svg class="ico"><use href="#i-orb"></use></svg><span id="shards-display">0</span></div>
+        </div>
+    </div>
+</header>
+
+<!-- MAIN CONTENT -->
+<main>
+    <!-- LOBBY -->
+    <div id="screen-lobby" class="screen active">
+        <div class="lobby-wrap">
+        <!-- Featured event banner, filled by renderLobbyState() from EVENTS_DB. Hidden when no event runs. -->
+        <div id="lobby-event-hero" class="lobby-hero" style="display:none;"></div>
+
+        <div class="lobby-grid">
+            <div class="lobby-card lc-story" role="button" tabindex="0" onclick="openStorySelection()" onkeydown="if(event.key==='Enter')this.click()">
+                <div class="lc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"></path><path d="M4 19V5"></path></svg></div>
+                <span class="lc-chip" id="lc-story-state-chip"></span>
+                <h1 class="lc-title">Story Mode</h1>
+                <div class="lc-state" id="lc-story-state"></div>
+                <div class="lc-bar" id="lc-story-state-bar"><i></i></div>
+            </div>
+            <div class="lobby-card lc-raids" role="button" tabindex="0" onclick="openRaidSelection()" onkeydown="if(event.key==='Enter')this.click()">
+                <div class="lc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-9 9H5v-6z"></path><path d="M4 20l4-4"></path></svg></div>
+                <span class="lc-chip" id="lc-raids-state-chip"></span>
+                <h1 class="lc-title">Raids</h1>
+                <div class="lc-state" id="lc-raids-state"></div>
+                <div class="lc-bar" id="lc-raids-state-bar"><i></i></div>
+            </div>
+            <div class="lobby-card lc-infinite" role="button" tabindex="0" onclick="openInfiniteSelection()" onkeydown="if(event.key==='Enter')this.click()">
+                <div class="lc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a4 4 0 1 0 0 8c3 0 9-8 12-8a4 4 0 1 1 0 8c-3 0-9-8-12-8z"></path></svg></div>
+                <span class="lc-chip" id="lc-infinite-state-chip"></span>
+                <h1 class="lc-title">Infinite</h1>
+                <div class="lc-state" id="lc-infinite-state"></div>
+                <div class="lc-bar" id="lc-infinite-state-bar"><i></i></div>
+            </div>
+            <div class="lobby-card lc-challenges" role="button" tabindex="0" onclick="openChallengeSelection()" onkeydown="if(event.key==='Enter')this.click()">
+                <div class="lc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M12 13v4M8 21h8M16 6h3v2a3 3 0 0 1-3 3M8 6H5v2a3 3 0 0 0 3 3"></path></svg></div>
+                <span class="lc-chip" id="lc-challenges-state-chip"></span>
+                <h1 class="lc-title">Challenges</h1>
+                <div class="lc-state" id="lc-challenges-state"></div>
+                <div class="lc-bar" id="lc-challenges-state-bar"><i></i></div>
+                <!-- Kept for older code paths that still look these up. -->
+                <div id="challenge-info" hidden=""></div><button id="challenge-play-btn" hidden=""></button>
+            </div>
+            <div class="lobby-card lc-unique" role="button" tabindex="0" onclick="openUniqueStages()" onkeydown="if(event.key==='Enter')this.click()">
+                <div class="lc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg></div>
+                <span class="lc-chip" id="lc-unique-state-chip"></span>
+                <h1 class="lc-title">Unique Stages</h1>
+                <div class="lc-state" id="lc-unique-state"></div>
+                <div class="lc-bar" id="lc-unique-state-bar"><i></i></div>
+            </div>
+            <div class="lobby-card lc-looping" role="button" tabindex="0" onclick="openLoopingRooms()" onkeydown="if(event.key==='Enter')this.click()">
+                <div class="lc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg></div>
+                <span class="lc-chip" id="lc-looping-state-chip"></span>
+                <h1 class="lc-title">Looping Rooms</h1>
+                <div class="lc-state" id="lc-looping-state"></div>
+                <div class="lc-bar" id="lc-looping-state-bar"><i></i></div>
+            </div>
+        </div>
+
+        <!-- Shortcut dock: the most-used phone apps, one click from the lobby. Badges come from getMenuBadges(). -->
+        <div class="lobby-dock">
+            <button class="dock-btn" onclick="switchTab('team')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7 0"></path></svg>Team</button>
+            <button class="dock-btn" onclick="switchTab('summon')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"></path></svg>Summon</button>
+            <button class="dock-btn" onclick="switchTab('upgrade')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>Upgrade</button>
+            <button class="dock-btn" onclick="switchTab('quests')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v16H8z"></path><path d="M11 9h2M11 13h2"></path></svg>Quests<em class="dock-badge" data-badge="quests"></em></button>
+            <button class="dock-btn" onclick="switchTab('shop')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1.5 11h-13z"></path><path d="M8 9V6a4 4 0 0 1 8 0v3"></path></svg>Shop<em class="dock-badge" data-badge="shop"></em></button>
+            <button class="dock-btn" onclick="switchTab('inventory')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V4h8v3"></path></svg>Items</button>
+            <button class="dock-btn" onclick="openPhone()" title="Open the phone (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"></rect><path d="M10 18h4"></path></svg>All apps<span class="kbd">P</span></button>
+        </div>
+        </div>
+    </div>
+
+    <!-- EVENTS -->
+    <div id="screen-events" class="screen" style="flex-direction:column; align-items:center; padding:20px; gap:20px; overflow-y:auto;">
+        <h2 class="section-title" style="width:100%; max-width:900px;">🎄 Events</h2>
+        <div id="events-content" style="width:100%; max-width:900px; display:flex; flex-direction:column; gap:20px;"></div>
+    </div>
+
+    <!-- ACHIEVEMENTS -->
+    <div id="screen-achievements" class="screen" style="flex-direction:column; align-items:center; padding:20px; overflow-y:auto;">
+        <div id="achievements-content" style="width:100%; max-width:900px; display:flex; flex-direction:column; gap:14px;"></div>
+    </div>
+
+    <!-- TEAM -->
+    <div id="screen-team" class="screen" style="flex-direction: row; justify-content: center; gap: 20px; width:100%; max-width: 1400px; align-items: flex-start; overflow-y: auto;">
+        <!-- LEFT: Unit Preview Panel (Content injected by JS) -->
+        <div id="team-preview-panel" style="width: 350px; flex-shrink: 0; display: none; background: var(--bg-panel); padding: 15px; border-radius: var(--r-md); border: 1px solid var(--border);">
+        </div>
+
+        <!-- RIGHT: Main Content -->
+        <div id="team-main-panel" style="flex: 1; display: flex; flex-direction: column; gap: 20px; min-width: 0;">
+             <div>
+                <h2 class="section-title">Equip Team</h2>
+                <div id="team-slots-container" style="display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; margin-bottom: 20px; padding: 12px; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--r-md);">
+                    <!-- Slots will be generated here by JS -->
+                </div>
+            </div>
+            <div style="width: 100%; flex: 1; display: flex; flex-direction: column; min-height: 0;">
+                <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h2 class="section-title" style="margin-bottom: 0;"></h2>
+                    <div id="team-filter-controls" style="display:flex; gap:8px; align-items:center;">
+                        <div id="team-rarity-chips" class="rarity-chips"></div>
+                        <input type="text" id="unit-search-bar" placeholder="Search units..." style="width: 200px; flex:none; margin:0; padding:9px 12px; background:var(--bg-inset); border:1px solid var(--border-strong); color:white; border-radius:var(--r-sm);">
+                        <select id="team-sort-select" onchange="renderTeamScreen()" style="margin:0; padding:9px 10px; background:var(--bg-inset); border:1px solid var(--border-strong); color:white; border-radius:var(--r-sm); cursor:pointer;">
+                            <option value="rarity-desc">Rarity ↓</option>
+                            <option value="rarity-asc">Rarity ↑</option>
+                            <option value="level-desc">Level ↓</option>
+                            <option value="name-az">Name A-Z</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="inventory-grid-team-view" class="grid-container" style="flex: 1;max-height: 35.5vh; overflow-y: auto; padding: 10px; background: rgba(0,0,0,0.1); border-radius: 8px;">
+                    <!-- Inventory units will be generated here by JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FUSION SCREEN -->
+    <div id="screen-fusion" class="screen">
+        <!-- Left: Target Unit & Stats -->
+        <div class="fusion-panel fusion-left">
+            <h2 class="panel-title sec-purple" style="margin-bottom:4px;">Fusion</h2>
+            <div style="color:var(--text-muted); font-size:12px; margin-bottom:20px; text-align:center;">Feed units to level up &amp; ascend your target</div>
+
+            <div class="fusion-core-ring">
+                <div id="fusion-target-slot" class="fusion-slot" onclick="clearFusionTarget()">
+                    <span style="color:var(--text-faint); font-weight:800; font-size:13px; letter-spacing:.06em;">SELECT<br>UNIT</span>
+                </div>
+            </div>
+
+            <div id="fusion-stats-preview" class="fusion-preview-card" style="width:100%; display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span class="fusion-lvl-chip" id="fusion-lvl-current">Lvl 1</span>
+                    <span style="color:var(--text-faint); font-size:16px;">➜</span>
+                    <span class="fusion-lvl-chip fusion-lvl-chip-next" id="fusion-lvl-next">Lvl 5</span>
+                </div>
+                <div id="fusion-stars-row" style="display:none; align-items:center; gap:8px; margin-bottom:10px; justify-content:center;">
+                    <span style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em;">Ascension</span>
+                    <span id="fusion-stars-cur"></span>
+                    <span id="fusion-stars-gain" style="color:#f5a623; font-weight:800; font-size:12px;"></span>
+                </div>
+
+                <div class="xp-bar-container">
+                    <div id="fusion-xp-fill" class="xp-bar-fill"></div>
+                    <div id="fusion-xp-preview" class="xp-bar-preview"></div>
+                    <div id="fusion-xp-text" class="xp-text">0 / 150 XP</div>
+                </div>
+                <div style="text-align:center; font-size:11px; color:var(--text-muted); margin-top:6px; margin-bottom:16px;">XP Gained: <span id="fusion-xp-gain" style="color:#2ecc71; font-weight:700;">0</span></div>
+
+                <div id="fusion-consume" class="fusion-consume"></div>
+                <button id="btn-confirm-fuse" class="fusion-confirm-btn" onclick="executeFusion()">Fuse</button>
+            </div>
+
+            <button class="nav-btn" style="width:100%; margin-top:auto; background:var(--bg-elevated); border:1px solid var(--border);" onclick="switchTab('team')">◀ BACK TO TEAM</button>
+        </div>
+
+        <!-- Right: Fodder Selection -->
+        <div class="fusion-panel fusion-right">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 class="panel-title sec-cyan" style="margin:0; font-size:16px;">Materials</h3>
+                <div class="fusion-count-badge">Selected: <span id="fusion-count">0</span></div>
+            </div>
+
+            <div class="quick-select-bar">
+                <button class="quick-select-btn" onclick="quickSelectFodder('Rare')">All Rare</button>
+                <button class="quick-select-btn" onclick="quickSelectFodder('Epic')">All Epic</button>
+                <button class="quick-select-btn" onclick="quickSelectFodder('Legendary')">All Legendary</button>
+                <button class="quick-select-btn" onclick="quickSelectFodder('Mythic')">All Mythic</button>
+                <button class="quick-select-btn" onclick="quickSelectFodder('Celestial')">All Celestial</button>
+                <button class="quick-select-btn" onclick="quickSelectDuplicates()" title="Every unlocked copy of the target. Locked, team and preset units are skipped.">All duplicates</button>
+                <button class="quick-select-btn quick-select-clear" onclick="clearFusionSelection()">Clear All</button>
+            </div>
+
+            <!-- Search / sort for the fodder grid -->
+            <div id="fusion-search-bar">
+                <input type="text" id="fusion-search" placeholder="Search name, rarity or trait..." oninput="renderFusionScreen()">
+                <select id="fusion-sort-select" onchange="renderFusionScreen()">
+                    <option value="rarity-desc">Rarity ↓</option>
+                    <option value="rarity-asc">Rarity ↑</option>
+                    <option value="level-desc">Level ↓</option>
+                    <option value="name-az">Name A-Z</option>
+                </select>
+                <span id="fusion-result-count"></span>
+            </div>
+
+            <div class="fusion-note" id="fusion-note"></div>
+            <!-- This grid will now scroll internally -->
+            <div id="fusion-inventory-grid">
+                <!-- Generated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- SUMMON -->
+    <div id="screen-summon" class="screen" style="overflow-y: auto; padding-bottom: 40px;">
+        <!-- Characters / Equipment Toggle -->
+        <div class="summon-toggle">
+            <button id="summon-tab-unit" class="summon-tab active" onclick="switchSummonView('unit')">CHARACTERS</button>
+            <button id="summon-tab-equip" class="summon-tab" onclick="switchSummonView('equip')">EQUIPMENT</button>
+        </div>
+
+        <!-- UNIT BANNER VIEW -->
+        <div id="unit-banner-view" class="summon-view">
+            <div class="summon-main">
+                <div class="banner-hero card-celestial-glow">
+                    <div id="unit-banner-bg" class="hero-blur-bg"></div>
+                    <video id="unit-banner-video" class="hero-media" loop="" muted="" playsinline="" preload="none" style="display:none;"></video>
+                    <img id="unit-banner-img" class="hero-media" alt="">
+                    <div class="hero-scrim"></div>
+                    <button class="hero-nav hero-nav-left" onclick="switchBanner(-1)" aria-label="Previous banner">◀</button>
+                    <button class="hero-nav hero-nav-right" onclick="switchBanner(1)" aria-label="Next banner">▶</button>
+                    <div class="hero-dots" id="unit-banner-dots"></div>
+                    <div class="hero-overlay">
+                        <div class="hero-tag">FEATURED BANNER</div>
+                        <h2 id="banner-title" class="hero-title">STARLIGHT BANNER</h2>
+                        <div id="featured-celestial" class="hero-featured">Featured: Loading...</div>
+                    </div>
+                    <!-- The featured pull's portrait, so the banner reads even before its video loads -->
+                    <div class="hero-feat rframe" id="unit-banner-feat" style="--rc:var(--celestial)"><div class="rframe-in"><img alt=""></div></div>
+                </div>
+                <div class="summon-side">
+                    <div class="ss-card">
+                        <div class="ss-h">Rates <button class="ss-link" onclick="openSummonRates('unit')">Full details</button></div>
+                        <div class="rates-bar" id="unit-rates-bar"></div>
+                        <div class="rates-legend" id="unit-rates-legend"></div>
+                    </div>
+                    <div class="ss-card">
+                        <div class="ss-h">Guaranteed Celestial</div>
+                        <div class="pity-big"><b id="unit-pity-left">—</b><span>summons to go</span></div>
+                        <div class="pity-bar-h"><div id="unit-pity-fill" class="pity-bar-h-fill unit-fill"></div></div>
+                        <span id="unit-pity-count" class="pity-count">0 / 2500</span>
+                    </div>
+                </div>
+            </div>
+            <div class="banner-controls">
+                <div id="unit-summon-buttons" class="summon-actions">
+                    <button class="btn-primary summon-x10" onclick="summon(10, 'unit')">Summon ×10<small><svg class="ico-sm"><use href="#i-gem"></use></svg>500</small></button>
+                    <button class="btn-secondary summon-x1" onclick="summon(1, 'unit')">Summon ×1<small><svg class="ico-sm"><use href="#i-gem"></use></svg>50</small></button>
+                    <button class="summon-max" onclick="summonMax('unit')" title="Summons until you run out of gems or hit a Celestial">Max</button>
+                </div>
+                <div id="unit-banner-lock-msg" class="banner-lock" style="display:none;">LOCKED: Complete Previous Story</div>
+            </div>
+            <div class="recent-pulls">
+                <div class="ss-h">Last 10 pulls</div>
+                <div class="rp-row" id="unit-recent-pulls"><div class="rp-empty">Your pulls will show up here.</div></div>
+            </div>
+        </div>
+
+        <!-- EQUIPMENT BANNER VIEW -->
+        <div id="equip-banner-view" class="summon-view" style="display:none;">
+            <div class="summon-main">
+                <div class="banner-hero card-accent-glow">
+                    <div id="equip-banner-bg" class="hero-blur-bg"></div>
+                    <video id="equip-banner-video" class="hero-media" loop="" muted="" playsinline="" preload="none" style="display:none;"></video>
+                    <img id="equip-banner-img" class="hero-media" alt="">
+                    <div class="hero-scrim"></div>
+                    <button class="hero-nav hero-nav-left" onclick="switchEquipBanner(-1)" aria-label="Previous banner">◀</button>
+                    <button class="hero-nav hero-nav-right" onclick="switchEquipBanner(1)" aria-label="Next banner">▶</button>
+                    <div class="hero-dots" id="equip-banner-dots"></div>
+                    <div class="hero-overlay">
+                        <div class="hero-tag">FEATURED BANNER</div>
+                        <h2 id="equip-banner-title" class="hero-title">EQUIPMENT BANNER</h2>
+                        <div id="featured-equip" class="hero-featured">Featured: Loading...</div>
+                    </div>
+                    <!-- The featured pull's portrait, so the banner reads even before its video loads -->
+                    <div class="hero-feat rframe" id="equip-banner-feat" style="--rc:var(--celestial)"><div class="rframe-in"><img alt=""></div></div>
+                </div>
+                <div class="summon-side">
+                    <div class="ss-card">
+                        <div class="ss-h">Rates <button class="ss-link" onclick="openSummonRates('equip')">Full details</button></div>
+                        <div class="rates-bar" id="equip-rates-bar"></div>
+                        <div class="rates-legend" id="equip-rates-legend"></div>
+                    </div>
+                    <div class="ss-card">
+                        <div class="ss-h">Guaranteed Celestial</div>
+                        <div class="pity-big"><b id="equip-pity-left">—</b><span>summons to go</span></div>
+                        <div class="pity-bar-h"><div id="equip-pity-fill" class="pity-bar-h-fill equip-fill"></div></div>
+                        <span id="equip-pity-count" class="pity-count">0 / 1000</span>
+                    </div>
+                </div>
+            </div>
+            <div class="banner-controls">
+                <div id="equip-summon-buttons" class="summon-actions">
+                    <button class="btn-primary summon-x10" onclick="summon(10, 'equip')">Summon ×10<small><svg class="ico-sm"><use href="#i-gem"></use></svg>500</small></button>
+                    <button class="btn-secondary summon-x1" onclick="summon(1, 'equip')">Summon ×1<small><svg class="ico-sm"><use href="#i-gem"></use></svg>50</small></button>
+                    <button class="summon-max" onclick="summonMax('equip')" title="Summons until you run out of gems or hit a Celestial">Max</button>
+                </div>
+                <div id="equip-banner-lock-msg" class="banner-lock" style="display:none;">LOCKED: Complete Previous Story</div>
+            </div>
+            <div class="recent-pulls">
+                <div class="ss-h">Last 10 pulls</div>
+                <div class="rp-row" id="equip-recent-pulls"><div class="rp-empty">Your pulls will show up here.</div></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- UPGRADE -->
+    <div id="screen-upgrade" class="screen">
+        <div class="upgrade-panel-v2">
+            <!-- LEFT: Unit picker -->
+            <div class="upg-col upg-picker">
+                <h3 class="panel-title sec-cyan" style="margin:0 0 10px;">Your Units</h3>
+                <div class="upg-search-bar">
+                    <input type="text" id="upgrade-search" placeholder="Search..." oninput="renderUpgradeList()">
+                    <select id="upgrade-sort-select" onchange="renderUpgradeList()">
+                        <option value="rarity-desc">Rarity ↓</option>
+                        <option value="rarity-asc">Rarity ↑</option>
+                        <option value="level-desc">Level ↓</option>
+                        <option value="name-az">Name A-Z</option>
+                    </select>
+                </div>
+                <div id="upgrade-inventory-list" class="upg-list"></div>
+            </div>
+
+            <!-- CENTER: Slot + preview -->
+            <div class="upg-col upg-center">
+                <div id="upgrade-preview" class="upg-preview-wrap"></div>
+            </div>
+
+            <!-- RIGHT: Options -->
+            <div class="upg-col upg-options">
+                <h3 class="panel-title sec-purple" style="margin:0 0 10px;">Options</h3>
+                <div id="upgrade-options" class="upg-options-wrap"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- INVENTORY SCREEN -->
+    <div id="screen-inventory" class="screen" style="flex-direction: row; justify-content: center; align-items: flex-start; gap: 20px; padding: 50px 20px;">
+        <!-- Left Panel: Item List -->
+        <div class="inventory-panel-left">
+            <h2 class="panel-title sec-gold">Inventory</h2>
+            <div id="inventory-tabs">
+                <button class="inv-tab-btn active" onclick="switchInventoryTab('normal')">NORMAL</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('evolution')">EVOLUTION</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('consumable')">CONSUMABLE</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('experience booster')">XP</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('totem')">TOTEM</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('skin')">SKIN</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('portal')">PORTALS</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('capsule')">CAPSULES</button>
+                <button class="inv-tab-btn" onclick="switchInventoryTab('currency')">CURRENCY</button>
+            </div>
+            <div id="inventory-list-items">
+                <!-- Item list will be injected here -->
+            </div>
+        </div>
+
+        <!-- Right Panel: Item Details -->
+        <div id="inventory-details-panel" class="inventory-panel-right">
+            <!-- Details injected here -->
+        </div>
+    </div>
+
+    <!-- CRAFTING SCREEN -->
+<div id="screen-crafting" class="screen" style="flex-direction: row; gap: 20px; align-items: flex-start;">
+    <!-- Left Panel: Craftable List -->
+    <div class="fusion-panel" style="width: 350px; flex-shrink: 0;">
+        <h2 class="panel-title sec-cyan">Crafting</h2>
+        <div id="crafting-tabs" style="display: flex; gap: 5px; margin-bottom: 15px; background: var(--bg-inset); border: 1px solid var(--border); padding: 5px; border-radius: 10px;">
+            <!-- Tabs injected by JS -->
+        </div>
+        <div id="crafting-list-items" style="display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: 1;">
+            <!-- Craftable item list will be injected here -->
+        </div>
+    </div>
+
+    <!-- Right Panel: Crafting Details -->
+    <div id="crafting-details-panel" class="fusion-panel" style="flex: 1; min-width: 0;">
+        <h3 style="color:#666;">Select a recipe to view details</h3>
+        <!-- Details injected here -->
+    </div>
+</div>
+
+<!-- QUESTS SCREEN -->
+<div id="screen-quests" class="screen" style="flex-direction: row; gap: 20px; align-items: flex-start;">
+    <!-- Left Panel: Quest List -->
+    <div id="quest-list-panel" class="fusion-panel" style="width: 320px; flex-shrink: 0;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <h2 class="panel-title sec-purple">Quests</h2>
+            <span id="quest-timer-display" style="font-size:10px; color:#777;"></span>
+        </div>
+        <div id="quest-tabs" style="display: flex; gap: 10px; margin-bottom: 15px;">
+            <button class="nav-btn active" onclick="switchQuestTab('quick')">Quick</button>
+            <button class="nav-btn" onclick="switchQuestTab('daily')">Daily</button>
+            <button class="nav-btn" onclick="switchQuestTab('ascender')">Ascender</button>
+        </div>
+        <div id="quest-list-items" style="display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: 1;">
+            <!-- Quest items will be injected here -->
+        </div>
+    </div>
+
+    <!-- Right Panel: Quest Details -->
+    <div id="quest-details-panel" class="fusion-panel" style="flex: 1; min-width: 0;">
+        <div id="quest-details-content">
+            <h3 style="color:#666;">Select a quest to view details</h3>
+        </div>
+    </div>
+</div>
+
+    <!-- SETTINGS -->
+    <div id="screen-settings" class="screen">
+        <div class="settings-container">
+            <button id="return-to-match-btn" onclick="returnToMatch()" style="display:none; width:100%; padding:14px; margin-bottom:14px; background:linear-gradient(135deg,#2ecc71,#16a085); color:#fff; border:none; border-radius:var(--r-sm); font-weight:900; font-size:15px; cursor:pointer;">▶ Return to Match</button>
+            <div class="section-card sec-green">
+                <div class="section-head"><span class="sec-icon">⚙️</span>Gameplay</div>
+                <div class="setting-row">
+                    <label for="setting-autoplay">Auto-Play<small>Start the next wave automatically once a wave is cleared.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-autoplay" onchange="onSettingChange('autoPlay', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-autoskip">Auto-Skip<small>Start the next wave the moment the last enemy spawns.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-autoskip" onchange="onSettingChange('autoSkip', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-chaos">Chaos Spawning<small>Enemies spawn faster and closer together.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-chaos" onchange="onSettingChange('chaosSpawning', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-neverpause">Never Pause (Christmas)<small>The Christmas Mansion's card hands normally hold the waves for 15s. With this on they fold out and the waves keep coming.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-neverpause" onchange="onSettingChange('manorNeverPause', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-ghosts">Ghost Placements<small>Place a unit you can't afford yet and a 👻 ghost holds the spot. It deploys itself the moment you have the money. Click a ghost to remove it.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-ghosts" onchange="onSettingChange('ghostPlacements', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-rerollspeed">Trait Reroll Speed<small>How fast Auto Reroll runs. Simulate rolls instantly until it hits a trait on your stop list.</small></label>
+                    <select id="setting-rerollspeed" onchange="onSettingChange('rerollSpeed', this.value)">
+                        <option value="1">1x</option>
+                        <option value="2">2x</option>
+                        <option value="3">3x</option>
+                        <option value="5">5x</option>
+                        <option value="10">10x</option>
+                        <option value="sim">Simulate Until Autostop</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="section-card sec-blue">
+                <div class="section-head"><span class="sec-icon">🖥️</span>Display</div>
+                <div class="setting-row">
+                    <label for="setting-uiscale">UI Scale<small>Makes the menus bigger or smaller, from 0.5x to 2x. Applies when you let go of the slider. Matches always fit the window on their own.</small></label>
+                    <div class="setting-slider">
+                        <input type="range" id="setting-uiscale" min="0.5" max="2" step="0.05" value="1" oninput="previewSlider('uiScale', this.value)" onchange="onSettingChange('uiScale', parseFloat(this.value))">
+                        <span id="setting-uiscale-val" class="setting-slider-val">1x</span>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <label for="setting-complexbg">Complex Backgrounds<small>Maps get ground, rocks and grass, and paths get depth. Turn it off for the original flat, single-colour maps.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-complexbg" onchange="onSettingChange('complexBackgrounds', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-dmgnums">Visible Damage Numbers</label>
+                    <input type="checkbox" class="toggle" id="setting-dmgnums" onchange="onSettingChange('showDamageNumbers', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-dmgstyle">DMG Number Abbreviation<small>Scientific: 1.23M · Standard: 1,234,567</small></label>
+                    <select id="setting-dmgstyle" onchange="onSettingChange('dmgNumberStyle', this.value)">
+                        <option value="scientific">Scientific</option>
+                        <option value="standard">Standard</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label for="setting-defaultspeed">Default Game Speed</label>
+                    <select id="setting-defaultspeed" onchange="player.settings.defaultSpeed = parseFloat(this.value); saveGame();">
+                        <!-- Options added by JS -->
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <label for="setting-quickloader">Quick Loader<small>Loading screens take half as long.</small></label>
+                    <input type="checkbox" class="toggle" id="setting-quickloader" onchange="onSettingChange('quickLoader', this.checked)">
+                </div>
+                <div class="setting-row">
+                    <label for="setting-jumpscares">Allow Jumpscares</label>
+                    <input type="checkbox" class="toggle" id="setting-jumpscares" onchange="onSettingChange('allowJumpscares', this.checked)">
+                </div>
+            </div>
+
+            <div class="section-card sec-pink">
+                <div class="section-head"><span class="sec-icon">🙈</span>Spoilers</div>
+                <div style="font-size:12px; color:var(--text-muted); line-height:1.5; margin-bottom:10px;">
+                    Haven't finished a series yet? Mark it here and every unit from it is censored,
+                    name, art, passives and all. They still summon, place and fight normally; you just
+                    won't be shown what they are. Change it whenever you like.
+                </div>
+                <div id="spoiler-summary" style="font-size:12px; margin-bottom:10px;"></div>
+                <button onclick="openSpoilerPicker()" style="width:100%; background:var(--bg-elevated); border:1px solid var(--border-strong);">Choose Series to Hide</button>
+            </div>
+
+            <div class="section-card sec-purple">
+                <div class="section-head"><span class="sec-icon">🎁</span>Redeem a Code</div>
+                <div class="setting-row" style="border-bottom:none;">
+                    <input type="text" id="code-input" placeholder="Enter Code">
+                    <button onclick="redeemCode()">Redeem</button>
+                </div>
+                <button id="claim-all-codes-btn" class="hold-btn" type="button">⏩ Hold to Claim Every Code</button>
+            </div>
+
+            <div class="section-card sec-gold">
+                <div class="section-head"><span class="sec-icon">📖</span>Information</div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button onclick="showUpdateLog()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">View Update Log</button>
+                    <button onclick="openIndex()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">View Index</button>
+                    <button onclick="openPlayerStats()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">Player Stats</button>
+                    <button onclick="openFeedbackForm()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">Submit Feedback</button>
+                    <button id="settings-replay-tutorial" onclick="startTutorial()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">📎 Replay Tutorial</button>
+                </div>
+            </div>
+
+            <div class="section-card sec-blue">
+                <div class="section-head"><span class="sec-icon">💾</span>Save Data</div>
+                <p class="setting-note">Your save only lives in this browser. Export a save code to back it up or move it to another browser.</p>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button onclick="openSaveExport()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">Export save code</button>
+                    <button onclick="openSaveImport()" style="flex:1; min-width:140px; background:var(--bg-elevated); border:1px solid var(--border-strong);">Import save code</button>
+                </div>
+            </div>
+
+            <div class="section-card sec-red">
+                <div class="section-head"><span class="sec-icon">⚠️</span>Danger Zone</div>
+                <button onclick="hardReset()" style="width:100%; background:var(--mythic);">DELETE SAVE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TIME CHAMBER (stage-based auto-play, Anime-Expeditions style) -->
+    <div id="screen-afk" class="screen" style="position:relative; overflow:hidden; background: black;">
+    <div id="stars-container"></div>
+    <div style="z-index: 10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; height:100%; gap:16px; text-shadow: 0 0 10px black; padding: 30px 20px; overflow-y:auto; box-sizing:border-box;">
+        <h1 style="font-size: 42px; color: #fff; margin:0;">TIME CHAMBER</h1>
+        <div id="time-chamber-content" style="width:100%; max-width:520px; display:flex; flex-direction:column; align-items:center; gap:14px;"></div>
+    </div>
+</div>
+
+    <!-- SHOP SCREEN (Urahara merchant + daily login) -->
+    <div id="screen-shop" class="screen" style="flex-direction:row; justify-content:center; align-items:flex-start; gap:18px; padding:24px 20px; overflow-y:auto;">
+        <!-- Merchant -->
+        <div class="shop-main">
+            <div class="shop-npc-banner" id="shop-npc-banner">
+                <div class="shop-npc-avatar" id="shop-npc-avatar"><img src="img/npc/urahara.png" alt="" onerror="this.onerror=null;this.parentElement.textContent='🎩'"></div>
+                <div style="flex:1; min-width:0;">
+                    <div class="shop-npc-name" id="shop-npc-name">Urahara's Shop</div>
+                    <div class="shop-npc-line" id="shop-greeting">Welcome, welcome~ Take your time browsing.</div>
+                </div>
+                <div class="shop-refresh">New stock in<br><span id="shop-refresh-timer">--:--:--</span></div>
+            </div>
+            <!-- Shop sections as tabs (see applyShopTabs). The event tab swaps in the Christmas shop. -->
+            <div class="seg shop-tabs" id="shop-tabs">
+                <button class="seg-btn" data-shop-tab="stock" onclick="setShopTab('stock')">Daily stock</button>
+                <button class="seg-btn" data-shop-tab="shards" onclick="setShopTab('shards')">Shards</button>
+                <button class="seg-btn" data-shop-tab="consumables" onclick="setShopTab('consumables')">Consumables</button>
+                <button class="seg-btn" data-shop-tab="skins" onclick="setShopTab('skins')">Skins</button>
+                <button class="seg-btn seg-event" data-shop-tab="halloween" onclick="setShopTab('halloween')" style="display:none;">Christmas</button>
+            </div>
+            <!-- Swaps the whole shop between Urahara's (Gems) and the Christmas shop (Candy Canes) -->
+            <button id="halloween-shop-btn" class="hw-shop-btn" style="display:none;" onclick="toggleHalloweenShop()"></button>
+
+            <!-- Christmas shop, sections built by renderHalloweenShop() -->
+            <div id="halloween-shop" style="display:none; flex-direction:column; gap:14px;"></div>
+
+            <div id="urahara-shop-sections" style="display:contents;">
+
+            <div class="shop-section" data-shop-sec="stock">
+                <div class="shop-section-head">
+                    <h3 class="shop-section-title">Randomized</h3>
+                    <span class="shop-section-note">Rotating picks, refreshes every 2h. Units only from stages you've cleared.</span>
+                </div>
+                <div id="shop-stock-grid" class="shop-stock-grid"></div>
+            </div>
+
+            <div class="shop-section" data-shop-sec="shards">
+                <div class="shop-section-head">
+                    <h3 class="shop-section-title">Guaranteed Shards</h3>
+                    <span class="shop-section-note" id="shop-discount-note"></span>
+                </div>
+                <div id="shop-shards-grid" class="shop-stock-grid"></div>
+            </div>
+
+            <div class="shop-section" data-shop-sec="consumables">
+                <div class="shop-section-head">
+                    <h3 class="shop-section-title">Guaranteed Consumables</h3>
+                </div>
+                <div id="shop-consumables-grid" class="shop-stock-grid"></div>
+            </div>
+
+            <div class="shop-section" data-shop-sec="skins">
+                <div class="shop-section-head">
+                    <h3 class="shop-section-title">Skins</h3>
+                </div>
+                <div id="shop-skins-grid" class="shop-stock-grid"></div>
+            </div>
+            </div><!-- /urahara-shop-sections -->
+        </div>
+        <!-- Daily login -->
+        <div class="shop-daily">
+            <h3 class="panel-title sec-gold" style="margin:0 0 4px;">Daily Login</h3>
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Claim one reward each day. Day 7 is the big one!</div>
+            <div id="daily-login-grid" class="daily-grid"></div>
+        </div>
+    </div>
+
+    <!-- UNIFIED LEVEL SELECT SCREEN -->
+    <div id="screen-level-select" class="screen" style="padding: 20px; display: none;">
+        <div style="display: flex; gap: 20px; height: 100%; width: 100%; max-width: 1200px; margin: 0 auto;">
+            
+            <!-- LEFT: SELECTION LIST -->
+            <div id="level-list-panel">
+                <h2 id="level-list-header">CHAPTERS</h2>
+                <div id="level-list-items" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:5px;">
+                    <!-- Items injected via JS -->
+                </div>
+                <button class="ui-btn ghost" style="width:100%;" onclick="exitLevelSelect()">← Back to lobby</button>
+            </div>
+
+            <!-- RIGHT: INFO PANEL -->
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 15px; min-width:0;">
+                
+                <!-- HEADER INFO -->
+                <div style="display: flex; gap: 15px; height: 70px; position: relative;">
+                    <div class="info-box" style="flex: 1.5; min-width: 0;">
+                        <div class="info-label">SELECTED LEVEL</div>
+                        <div id="level-info-title" class="info-val" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Select an Option</div>
+                    </div>
+                    
+                    <!-- NEW: RECORD BUTTON -->
+                    <div class="info-box" style="flex: 1; min-width: 0;">
+                        <div id="level-record-label" class="info-label">RECORD</div>
+                        <div id="level-record-val" class="info-val" style="color: var(--accent);">--</div>
+                    </div>
+                    
+                    <!-- MODE BUTTON -->
+                    <div class="info-box" style="flex: 1; cursor: pointer; position: relative;" onclick="toggleLevelDropdown('mode-dropdown')">
+                        <div class="info-label">MODE</div>
+                        <div id="level-info-mode" class="info-val">--</div>
+                        <div id="mode-dropdown" class="dropdown-menu">
+                            <div class="dropdown-option" onclick="quickSwapMode('story')">Story</div>
+                            <div class="dropdown-option" onclick="quickSwapMode('raid')">Raid</div>
+                            <div class="dropdown-option" onclick="quickSwapMode('infinite')">Infinite</div>
+                            <div class="dropdown-option" onclick="quickSwapMode('challenge')">Challenge</div>
+                        </div>
+                    </div>
+
+                    <!-- DIFFICULTY: a stepper in place, with its range under it -->
+                    <div class="info-box" style="flex: 1.2; min-width: 0;">
+                        <div class="info-label">Difficulty · rewards &amp; HP</div>
+                        <div class="ls-stepper">
+                            <button type="button" onclick="stepDifficultyMult(-1)" title="Lower">−</button>
+                            <input type="number" id="level-diff-input" min="1" max="5" step="0.1" value="1.0" oninput="updateDifficultyMult(this.value)" onchange="this.value = selectedDifficultyMult.toFixed(1)">
+                            <button type="button" onclick="stepDifficultyMult(1)" title="Higher">+</button>
+                        </div>
+                        <div id="level-diff-range" class="ls-range">1.0× – 25×</div>
+                        <span id="level-info-diff" hidden="">1.0x</span>
+                    </div>
+                </div>
+
+                <!-- MAP PREVIEW -->
+                <div class="ls-preview">
+                    <canvas id="level-preview-canvas" width="800" height="450" style="width: 100%; height: 100%; object-fit: contain;"></canvas>
+                    <div id="level-preview-overlay" class="ls-preview-empty"></div>
+                </div>
+
+                <!-- REWARDS & PLAY -->
+                <div style="flex: 1; display: flex; gap: 15px; min-height: 120px;">
+                    <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+                        <div class="ui-sect">Possible rewards</div>
+                        <div id="level-rewards-list">
+                            <!-- Rewards injected via JS -->
+                        </div>
+                    </div>
+                    <button id="level-start-btn" class="ui-btn acc" onclick="startSelectedLevel()">START</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Navigation is now handled by the phone app launcher (📱 Menu in the header). -->
+
+
+<!-- MODAL OVERLAY -->
+<div id="modal-overlay">
+    <div id="modal-content">
+        <h2 id="modal-title">TITLE</h2>
+        <div id="modal-body"></div>
+        <button class="close-modal" onclick="closeModal()">COLLECT</button>
+    </div>
+</div>
+
+<!-- NPC DIALOGUE OVERLAY (tutorial / shop greetings) -->
+<div id="dialogue-overlay">
+    <div id="dialogue-panel">
+        <div id="dialogue-avatar"></div>
+        <div id="dialogue-nameplate">NPC</div>
+        <div id="dialogue-box">
+            <p id="dialogue-text">...</p>
+            <div id="dialogue-controls">
+                <span id="dialogue-hint" style="display:none;"></span>
+                <div id="dialogue-choices"></div>
+                <button id="dialogue-skip" onclick="skipDialogue()">Skip ✕</button>
+                <button id="dialogue-next" onclick="dialogueNext()">Next ▶</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TUTORIAL POINTER: ring + hand drawn over whatever the tour wants you to tap -->
+<div id="tutorial-spot"></div>
+<div id="tutorial-arrow">👇</div>
+
+<!-- GLOSSARY HOVER TOOLTIP -->
+<div id="glossary-tooltip" class="glossary-tooltip" style="display:none;">
+    <div class="glossary-tooltip-cat"></div>
+    <div class="glossary-tooltip-title"></div>
+    <div class="glossary-tooltip-desc"></div>
+    <div class="glossary-tooltip-notes"></div>
+</div>
+
+<!-- HIDDEN MINIGAMES OVERLAY -->
+<div id="minigame-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:5000; align-items:center; justify-content:center; flex-direction:column;">
+    <div id="minigame-menu" class="phone-window">
+        <div class="phone-statusbar" id="phone-drag-handle">
+            <span class="phone-os">Ascender OS</span>
+            <span class="phone-status-icons"><span id="phone-clock">12:00</span>
+                <svg viewBox="0 0 16 12" width="14" height="11" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"></rect><rect x="4.5" y="5" width="3" height="7" rx="1" fill="currentColor"></rect><rect x="9" y="2" width="3" height="10" rx="1" fill="currentColor"></rect><rect x="13" y="0" width="3" height="12" rx="1" fill="currentColor" opacity=".4"></rect></svg>
+                <svg viewBox="0 0 22 12" width="20" height="11" aria-hidden="true"><rect x="0.5" y="0.5" width="18" height="11" rx="3" fill="none" stroke="currentColor"></rect><rect x="2.5" y="2.5" width="12" height="7" rx="1.5" fill="currentColor"></rect><rect x="19.5" y="4" width="2" height="4" rx="1" fill="currentColor"></rect></svg>
+            </span>
+        </div>
+        <div class="phone-screen">
+            <!-- HOME: menu apps (rendered by JS) -->
+            <div id="phone-widgets" class="phone-widgets" data-home-only=""></div>
+            <div id="phone-home-apps" class="phone-apps"></div>
+            <div class="phone-hint" data-home-only=""><span class="kbd">P</span> open / close <span class="kbd">Esc</span> close <span class="kbd">1</span>-<span class="kbd">0</span> apps</div>
+
+            <!-- GAMES FOLDER: the minigames (hidden until the Games app is opened) -->
+            <div id="phone-games-apps" style="display:none;">
+                <div class="phone-folder-head">
+                    <button class="phone-back-btn" onclick="showPhoneHome()">◀ Home</button>
+                    <span class="phone-folder-title">🎮 Games</span>
+                </div>
+                <div class="phone-apps">
+                    <div class="phone-app" onclick="minigameSystem.startGame('coconut')"><div class="app-icon" style="--ac:#e67e22;">🥥</div><span>Coconut</span></div>
+                    <div class="phone-app" onclick="minigameSystem.startGame('memory')"><div class="app-icon" style="--ac:#9b59b6;">🧠</div><span>Memory</span></div>
+                    <div class="phone-app" onclick="minigameSystem.startGame('flappy')"><div class="app-icon" style="--ac:#3498db;">🐦</div><span>Flappy</span></div>
+                    <div class="phone-app" onclick="minigameSystem.startGame('timing')"><div class="app-icon" style="--ac:#e91e63;">🎵</div><span>Timing</span></div>
+                    <div class="phone-app" onclick="minigameSystem.startGame('subway')"><div class="app-icon" style="--ac:#2ecc71;">🚄</div><span>Subway</span></div>
+                    <div class="phone-app" onclick="minigameSystem.startGame('tictactoe')"><div class="app-icon" style="--ac:#f1c40f;">⭕</div><span>Tic Tac Toe</span></div>
+                </div>
+            </div>
+
+            <!-- GAME VIEW: minigames now run inside the phone itself -->
+            <div id="phone-game-view" style="display:none;">
+                <div class="phone-game-head">
+                    <button class="phone-back-btn" onclick="minigameSystem.stopGame()" title="Back to Games">◀</button>
+                    <span class="phone-game-title" id="phone-game-title">Game</span>
+                    <span id="minigame-score">Score: 0</span>
+                </div>
+                <div class="phone-game-stage">
+                    <canvas id="minigame-canvas" width="400" height="500"></canvas>
+                    <div id="phone-game-over">
+                        <div class="pgo-title">GAME OVER</div>
+                        <div id="pgo-new">🎉 NEW BEST!</div>
+                        <div class="pgo-row">Score <b id="pgo-score">0</b></div>
+                        <div class="pgo-row">Best <b id="pgo-best">0</b></div>
+                        <button class="pgo-btn pgo-retry" onclick="minigameSystem.retry()">↻ Retry</button>
+                        <button class="pgo-btn" onclick="minigameSystem.stopGame()">◀ Back to Games</button>
+                    </div>
+                </div>
+                <div id="minigame-instructions">Controls Info</div>
+            </div>
+        </div>
+        <button class="phone-home" onclick="minigameSystem.close()" title="Close"></button>
+    </div>
+
+    <!-- (The old detached play area was removed, minigames now run inside the phone itself.) -->
+</div>
+
+<div id="ability-cutscene">
+    <img id="ability-cutscene-image" src="" alt="Ability Cutscene">
+</div>
+
+<!-- SUMMON REVEAL CUTSCENE -->
+<div id="summon-cutscene">
+    <div class="sc-aura"></div>
+    <div class="sc-ring"></div>
+    <div class="sc-ring sc-ring-2"></div>
+    <div class="sc-portal"></div>
+    <div class="sc-hint">Summoning…</div>
+    <div class="sc-flash"></div>
+    <button class="sc-skip" onclick="skipSummonReveal()">SKIP ▶</button>
+</div>
+
+<!-- GAME CONTAINER -->
+<div id="game-container">
+    <div id="game-stats">
+        <div class="hud-pill" title="Lives"><span id="hud-hearts" class="hud-hearts"></span><span id="lives-num">5</span></div>
+        <div class="hud-pill" title="Enemies on the field and still to spawn"><svg class="ico"><use href="#i-skull"></use></svg><span id="enemy-count">0</span></div>
+    </div>
+    <!-- Wave tracker: one segment per wave on maps with a fixed length (see GameEngine.updateHUD). -->
+    <div id="hud-wave">
+        <div class="hw-title">WAVE <span id="wave-num">1</span><span id="wave-max"></span></div>
+        <div id="hud-wave-segs"></div>
+        <div id="hud-wave-sub"></div>
+    </div>
+
+    <!-- Christmas Mansion: cards you've taken, and the hand being dealt (see renderManorCards) -->
+    <div id="manor-active" style="display:none;"></div>
+    <div id="manor-cards" style="display:none;"></div>
+
+    <div id="hud-money" class="hud-pill" title="Money"><svg class="ico"><use href="#i-cash"></use></svg><span id="game-money">0</span></div>
+
+    <!-- Wave Controls -->
+    <div id="wave-controls">
+        <div id="speed-controls-wrapper" style="position: relative;">
+            <button id="speed-btn" onclick="gameEngine.toggleSpeedMenu()">1x</button>
+            <div id="speed-menu">
+                <!-- Options added by JS -->
+            </div>
+        </div>
+        <button id="fastforward-btn" onclick="openFastForwardPrompt()" style="display:none;" title="Fast Forward">⏩</button>
+        <button id="start-wave-btn" onclick="gameEngine.startWave()"><span class="sw-play">▶</span> Next wave</button>
+    </div>
+
+    <!-- Fast Forward Loading Overlay (mirrors #loading-screen, but the bar tracks the current wave being simulated) -->
+    <div id="fastforward-overlay" style="display:none;">
+        <div class="spinner"></div>
+        <div class="loading-bar-container">
+            <div class="loading-bar-fill" id="fastforward-bar-fill"></div>
+            <div class="loading-bar-percent" id="fastforward-bar-percent">0%</div>
+        </div>
+        <div class="loading-text" id="fastforward-wave-text">Simulating Wave,...</div>
+        <div id="fastforward-progress" style="margin-top: 15px; color: #888; font-size: 14px; font-style: italic; max-width: 80%; text-align: center;">Fast-forwarding to Wave,</div>
+        <button id="fastforward-cancel-btn" onclick="gameEngine.cancelFastForward()">Cancel</button>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pause-menu">
+        <h1 style="color:white; font-size: 48px; margin-bottom: 20px;">PAUSED</h1>
+        <button class="pause-btn" onclick="gameEngine.togglePause()">RESUME GAME</button>
+        <button class="pause-btn quit" onclick="endGame('quit')">LEAVE GAME</button>
+    </div>
+    
+    <!-- UNIT CONTROL POPUP -->
+    <!-- BINDING VOW MODAL (draggable), toggle contracts on/off -->
+    <div id="vow-modal" style="display:none;">
+        <div id="vow-modal-header">
+            <span id="vow-modal-title">Binding Vows</span>
+            <button id="vow-modal-close" onclick="closeVowModal()">×</button>
+        </div>
+        <div id="vow-modal-count"></div>
+        <div id="vow-modal-body"></div>
+    </div>
+
+    <!-- MULTI-PATH UPGRADE MODAL (draggable, opened from the unit panel's Upgrade button) -->
+    <div id="path-modal" style="display:none;">
+        <div id="path-modal-header">
+            <span id="path-modal-title">Upgrade Paths</span>
+            <button id="path-modal-close" onclick="closePathModal()">×</button>
+        </div>
+        <div id="path-modal-rule"></div>
+        <div id="path-modal-body"></div>
+    </div>
+
+    <div id="unit-control-popup-wrapper">
+        <div id="unit-control-popup">
+            <button id="unit-control-close" title="Close (Esc)">×</button>
+
+            <!-- LEFT: the portrait card. Name strip on top (drag handle), trait and status icons down
+                 the left, toggles down the right, level and targeting along the bottom. -->
+            <div id="unit-control-left">
+                <div id="unit-control-image-container"></div>
+                <div id="unit-control-top-bar" title="Drag to move">
+                    <span id="unit-control-name">Unit Name</span>
+                    <span id="unit-control-rarity" class="ui-rtag">Mythic</span>
+                </div>
+                <div id="uc-icons" class="uc-icons"></div>
+                <div class="uc-toggles">
+                    <button id="uc-range-btn" class="uc-tog" title="Show every unit's range">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="15" r="4"></circle><circle cx="17" cy="15" r="4"></circle><path d="M11 15h2M5 11l2-5h3l1 5M19 11l-2-5h-3l-1 5"></path></svg>
+                    </button>
+                    <button id="uc-auto-btn" class="uc-tog" title="Auto-upgrade (or right-click Upgrade)">🔥</button>
+                    <button id="unit-passives-info-btn" class="uc-tog uc-info" title="Passives and details">i</button>
+                </div>
+                <div class="uc-foot">
+                    <div class="uc-level"><span id="uc-level-text">LV 1</span><span id="unit-control-xp-text" class="uc-xp">0 / 100 XP</span></div>
+                    <div id="unit-control-xp-bar-container" class="xp-bar-container"><div id="unit-control-xp-fill" class="xp-bar-fill"></div></div>
+                    <div id="uc-target" class="uc-target">
+                        <button id="uc-target-prev" title="Previous">◀</button>
+                        <div><small>Targeting</small><b id="uc-target-label">First</b></div>
+                        <button id="uc-target-next" title="Next">▶</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: stat pills, special bars, the main passive, then match totals -->
+            <div id="unit-control-right">
+                <div class="uc-statbox">
+                    <div id="unit-control-stats"></div>
+                    <div id="unit-control-special-bars"></div>
+                    <div id="uc-passive-line"></div>
+                </div>
+                <div id="uc-tiles" class="uc-tiles">
+                    <div class="ui-kv"><span id="uc-tile1-label">Total dmg</span><b id="uc-tile1" style="color:#ff7b7b;">0</b></div>
+                    <div class="ui-kv"><span id="uc-tile2-label">Takedowns</span><b id="uc-tile2" style="color:#7cc0ff;">0</b></div>
+                    <div class="ui-kv"><span id="uc-tile3-label">DPS</span><b id="unit-control-dps">0</b></div>
+                </div>
+            </div>
+
+            <button id="unit-sell-btn" class="sell-btn"></button>
+            <button id="unit-upgrade-btn" class="upgrade-btn"></button>
+            <span id="unit-control-aoe" hidden=""></span>
+        </div>
+
+        <!-- ABILITIES to the side -->
+        <div id="unit-ability-container">
+            <!-- Ability buttons injected by JS -->
+        </div>
+    </div>
+
+    <canvas id="game-canvas"></canvas>
+    
+    <!-- Collapsible Toggle -->
+    <button id="unit-manager-toggle" onclick="toggleUnitManager()">▼</button>
+    
+    <div id="game-ui"></div>
+</div>
+
+<!-- Notification toasts, kept outside #game-container so they show on every screen, not just in-game -->
+<div id="notification-container" style="position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 2200; display: flex; flex-direction: column; gap: 10px; align-items: center; pointer-events: none;"></div>
+
+<!-- GAME END SCREEN -->
+<div id="game-end-screen">
+    <div class="end-card">
+        <div id="end-subtitle" class="end-subtitle">Story: Planet Namek - Act 1</div>
+        <h1 id="end-title" class="end-title">VICTORY</h1>
+        <div class="end-stats">
+            <div class="ui-kv"><span>Time</span><b id="end-time">0:00</b></div>
+            <div class="ui-kv"><span id="end-best-label">Best</span><b id="end-best">--</b></div>
+            <div class="ui-kv"><span>Wave</span><b id="end-wave">1</b></div>
+        </div>
+        <div class="ui-sect">Rewards</div>
+        <div id="end-rewards" class="rewards-box">
+            <!-- Rewards injected via JS -->
+        </div>
+
+        <div class="end-buttons">
+            <button id="btn-end-exit" class="ui-btn ghost" onclick="exitToLobby()">Lobby</button>
+            <button id="btn-end-retry" class="ui-btn sec" onclick="retryLevel()">Retry</button>
+            <button id="btn-end-next" class="ui-btn acc" onclick="nextLevel()">Next</button>
+        </div>
+        <button id="btn-end-details" class="end-details-link" onclick="openMatchStats()">Damage breakdown</button>
+    </div>
+</div>
+
+<!-- MATCH DETAILS MODAL (draggable), per-unit damage breakdown for the run.
+     Lives at <body> level, NOT inside #game-container: that container is a fixed, z-indexed
+     stacking context, which would trap this modal beneath the end screen. -->
+<div id="match-stats-modal" style="display:none;">
+    <div id="match-stats-header">
+        <span id="match-stats-title">Match Details</span>
+        <button id="match-stats-close" onclick="closeMatchStats()">×</button>
+    </div>
+    <div id="match-stats-summary"></div>
+    <div id="match-stats-body"></div>
+</div>
+
+<!-- LOOPING ROOMS MAP (Slay-the-Spire-style) -->
+<div id="looping-map-screen">
+    <div id="loop-map-header">
+        <div id="loop-map-info"></div>
+        <button id="loop-map-leave" onclick="closeLoopMap()">Leave (Resume Later)</button>
+    </div>
+    <div id="loop-map-scroll">
+        <div id="loop-map-inner"></div>
+    </div>
+</div>
+
+<!-- LOADING SCREEN -->
+<div id="loading-screen">
+    <div class="spinner"></div>
+    <div class="loading-bar-container">
+        <div class="loading-bar-fill" id="loading-bar-fill"></div>
+        <div class="loading-bar-percent" id="loading-bar-percent">0%</div>
+    </div>
+    <div class="loading-text">Preparing Battle...</div>
+    <div id="loading-tip" style="margin-top: 15px; color: #888; font-size: 14px; font-style: italic; max-width: 80%; text-align: center;"></div>
+</div>
+
+<script src="js/constants.js"></script>
+
+<!-- 2. Load Player State next -->
+<script src="js/state.js"></script>
+
+<!-- 3. Load Classes (Engine/Units) -->
+<script src="js/classes.js"></script>
+
+<!-- 4. Load Main Logic/UI last (Runs the game) -->
+<script src="js/main.js"></script>
+<script src="js/thor.js"></script>
+<script src="js/pwa.js"></script>
+
+
+</body></html>
