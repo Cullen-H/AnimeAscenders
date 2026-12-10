@@ -4077,7 +4077,8 @@ const CHANGELOG = [
                 "The lobby now scrolls when it's too tall for the window, instead of cutting off its top and bottom.",
                 "🎮 HANDHELD SUPPORT: the game now plays on touch screens and with a controller (made for the AYN Thor, works on phones, tablets and gamepads too).",
                 "Touch: drag big maps to look around, drag windows by their title bar, and the unit popup shrinks to fit small screens. Matches get on-screen Pause and Phone buttons, and the Coconut, Subway and Timing minigames get touch buttons.",
-                "Controller: the left stick moves an on-screen cursor, the D-pad jumps it to the nearest button, A clicks (hold A to drag) and B goes back. Y upgrades the selected unit, X sells it, Start pauses, LB opens the phone, RB starts the next wave and Back opens the unit manager. The right stick scrolls lists and big maps."
+                "Controller: the left stick moves an on-screen cursor, the D-pad jumps it to the nearest button, A clicks (hold A to drag) and B goes back. Y upgrades the selected unit, X sells it, Start pauses, LB opens the phone, RB starts the next wave and Back opens the unit manager. The right stick scrolls lists and big maps.",
+                "📲 PLAY ANYWHERE: Anime Ascenders now has its own website at cullen-h.github.io/AnimeAscenders. Open it once, choose Add to Home screen and it installs like an app. It saves every image for offline play the first time it's opened on Wi-Fi. Move your progress over with the save code in Settings."
             ]},
 
             { name: "New Mechanics", cls: "sec-purple", icon: "✨", items: [
