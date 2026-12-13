@@ -79,7 +79,10 @@ self.addEventListener('fetch', e => {
   // Game code: network first, saved copy after 3 seconds or when offline.
   e.respondWith((async () => {
     const key = req.mode === 'navigate' ? new Request('./') : req;
-    const net = fetch(req).then(res => { e.waitUntil(put(CORE, key, res.clone())); return res; });
+    // no-cache: always ask the server whether the file changed. Without it the phone's own HTTP
+    // cache hands back the old file for up to 10 minutes after an update is published.
+    const net = (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req, { cache: 'no-cache' }))
+      .then(res => { if (res.ok) e.waitUntil(put(CORE, key, res.clone())); return res; });
     net.catch(() => {});
     try {
       const first = await Promise.race([net, new Promise(r => setTimeout(r, 3000, null))]);

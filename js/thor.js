@@ -189,6 +189,36 @@
         } else lastTap = el ? { el, t: now, x: t.clientX, y: t.clientY } : null;
     }, { capture: true, passive: true });
 
+    /* ----------------------------------------------- the phone on small screens */
+    // The phone is taller than a handheld's screen. Its insides are zoomed down and its frame
+    // narrowed to match, so the whole phone fits. The frame itself isn't zoomed, because dragging
+    // it by the status bar sets its left/top in screen pixels.
+    let phoneFitAt = 0;
+    function fitPhone(force) {
+        const ov = $('minigame-overlay'), ph = $('minigame-menu');
+        if (!ov || !ph) return;
+        const kids = [...ph.children];
+        if (ov.style.display === 'none' || getComputedStyle(ov).display === 'none') {
+            if (ph.style.width) { ph.style.width = ''; kids.forEach(c => { c.style.zoom = ''; }); }
+            return;
+        }
+        const now = performance.now();
+        if (!force && now - phoneFitAt < 300) return;
+        phoneFitAt = now;
+        kids.forEach(c => { c.style.zoom = ''; });
+        ph.style.width = '';
+        const r = ph.getBoundingClientRect(), cs = getComputedStyle(ph);
+        const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        const k = Math.max(0.5, Math.min(1, (innerHeight - 12 - padY) / (r.height - padY), (innerWidth - 12 - padX) / (r.width - padX)));
+        if (k >= 0.98) return;
+        const z = String(Math.floor(k * 100) / 100);
+        kids.forEach(c => { c.style.zoom = z; });
+        ph.style.width = ((r.width - padX) * Number(z) + padX) + 'px';
+        // A phone dragged lower than the screen now allows is pulled back into view.
+        const r2 = ph.getBoundingClientRect();
+        if (ph.style.position === 'absolute' && r2.bottom > innerHeight) ph.style.top = Math.max(0, innerHeight - r2.height - 6) + 'px';
+    }
+
     /* ----------------------------------------- the unit popup on small screens */
     function fitPopup() {
         const w = $('unit-control-popup-wrapper');
@@ -485,10 +515,10 @@
     function frame(now) {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
         try { poll(dt); } catch (e) { console.error('[thor] pad', e); }
-        try { fitPopup(); matchButtons(); minigamePad(); } catch (e) { console.error('[thor] ui', e); }
+        try { fitPopup(); fitPhone(); matchButtons(); minigamePad(); } catch (e) { console.error('[thor] ui', e); }
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
 
-    window.THOR = { poll, sendKey, moveTo, snap, cur, clickables, ui: () => { fitPopup(); matchButtons(); minigamePad(); } };
+    window.THOR = { poll, sendKey, moveTo, snap, cur, clickables, ui: () => { fitPopup(); fitPhone(true); matchButtons(); minigamePad(); } };
 })();

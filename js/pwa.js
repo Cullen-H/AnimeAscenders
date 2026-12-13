@@ -7,6 +7,9 @@
      assets.json so the whole game works offline, showing its progress in
      a small chip in the corner. It runs again only when assets.json
      changes (a new version adds or changes files).
+   - Notices when a newer version has been published (version.txt) and
+     offers a tap-to-update button, so an open or cached copy never
+     stays out of date.
    ===================================================================== */
 (function () {
     'use strict';
@@ -58,7 +61,31 @@
         else show(`Saved ${done}/${total} for offline (will finish next time)`, true);
     }
 
+    /* Updates. publish.sh writes the build's id into BUILD below and into version.txt. If the site's
+       version.txt says something newer, this copy is out of date: offer a reload (never mid-match). */
+    const BUILD = '20261213085453';
+    let updBtn = null;
+    async function checkUpdate() {
+        if (BUILD === 'dev' || !navigator.onLine) return;
+        let v;
+        try { v = (await fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '')).trim(); } catch (e) { return; }
+        if (!v || v === BUILD || updBtn) return;
+        updBtn = document.createElement('button');
+        updBtn.type = 'button';
+        updBtn.textContent = '⬇ Update ready, tap to load it';
+        updBtn.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;padding:10px 16px;border-radius:12px;background:#2f7cf6;color:#fff;font:800 14px Barlow,sans-serif;border:0;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer';
+        updBtn.onclick = () => {
+            if (typeof isInMatch === 'function' && isInMatch()) { updBtn.textContent = 'Finish the match first, then tap to update'; return; }
+            try { if (typeof saveGame === 'function') saveGame(); } catch (e) { /* the save guard handles it */ }
+            location.reload();
+        };
+        document.body.appendChild(updBtn);
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+    setInterval(checkUpdate, 10 * 60 * 1000);
+
     window.addEventListener('load', () => {
+        setTimeout(checkUpdate, 2500);
         navigator.serviceWorker.register('sw.js')
             .then(() => navigator.serviceWorker.ready)
             .then(() => setTimeout(download, 4000))
