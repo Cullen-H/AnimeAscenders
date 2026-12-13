@@ -848,6 +848,7 @@ const AINZ = {
     despairSpaBig: 0.50,       // ...and when their SPA is more than five seconds adrift
     despairGap: 5,
     manaStart: 1000,
+    manaRegenAlways: 0.015,    // per second, of max, at all times (Dec 13)
     manaRegen: 0.05,           // per second, of max, after
     manaIdle: 3,               // ...this long without attacking
     arcaneGrowth: 25,          // max mana per Decay death in Range
@@ -881,8 +882,8 @@ const OVERLORD_SPELLS = [
 /* KUROURUSHI. One bar, one counter, and a unit that physically grows as it fills. */
 const KURO = {
     swarmOnSacrifice: 20,     // "I LOVE THE TASTE OF IRON!!", per ally lost in Range
-    swarmOnHatch: 2.5,        // [Insect Boons]
-    consumeCooldown: 60,
+    swarmOnHatch: 10,         // [Insect Boons] (Dec 13: was 2.5)
+    consumeCooldown: 30,      // Dec 13: was 60
     growthSize: 0.05,         // [GROWTH], per stack
     growthSizeCap: 3,         // ...and it stops LOOKING bigger here, though it keeps counting
     heavyHandedPerStack: 0.03,
@@ -967,6 +968,12 @@ const STAT_SPA_PENALTY_CAP = 1.80;   // SPA ceiling, +80% at worst
 const POISON_MAX_STACKS = 4;         // Poison: 5% max HP/s per stack, at most 4 stacks (20%/s); half on Bosses (Dec 10)
 const MASK_MAX_STACKS = 30;          // Ichigo (Hero), The Mask: +10% Damage per stack, at most 30 (+300%) (Dec 10)
 const BLACK_FLASH_MAX_CHANCE = 40;   // [Black Flash!] chance climbs +5% per Black Flash, up to 40% (Dec 10)
+const EMPEROR_MAX_STACKS = 10;      // Emperor (Hyper Trait) crit streak, at most 10 (+100% Crit / +100% Crit Dmg) (Dec 13)
+const BLACK_CAT_LUCK_PCT = 0.20;    // Yoruichi (Cat), Black Cat Luck: money per wave = 20% of current Damage (was 50%) (Dec 13)
+const FUZZY_JACKPOT_BANK = 1;       // Fuzzy Dice, Jackpot: a 6x banks +1x for future rolls (was +6x) (Dec 13)
+const DIVINE_BRAWL_MAX_STACKS = 40; // Dabura VS Mahoraga, Brawl Between Divine Beings: at most 40 kills (+100%) (Dec 13)
+const CURRY_GOAT_MAX_STACKS = 20;   // Mini Curry, Greatest Shooter Of All Time: at most 20 stacks (+200%) (Dec 13)
+const UNFATHOMABLE_MAX_BONUS = 1.0; // Unfathomable (Hyper Trait): Compounding Interest stops at +100% (40 waves) (Dec 13)
 const TRANSFIG_BONUS_CAP = 20;       // Mahito's Transfiguration bonuses count at most 20 stacks (Dec 10)
 const TRANSFIG_BONUS_CAP_MODULO = 6; // ...and Mahito (Modulo)'s at most 6
 function transfigBonusCap(unit) { return unit && unit.db && unit.db.name === "Mahito (Modulo)" ? TRANSFIG_BONUS_CAP_MODULO : TRANSFIG_BONUS_CAP; }
@@ -1074,7 +1081,7 @@ const TRAITS = {
     "Undeniable":    { rarity:"Legendary", hyper:true, stats:{ rng:1.45, dmg:1.10 }, effect:"hyper_undeniable", desc:"+45% Range, +10% Dmg",
         passive:{ name:"Cannot Be Refused", desc:"Stuns on this unit last half as long. Every time it is stunned it gains +25% Range for 10s. Stacks." } },
     "Unfathomable":  { rarity:"Legendary", hyper:true, stats:{}, money:1.35, effect:"hyper_unfathomable", desc:"+35% Money Gain",
-        passive:{ name:"Compounding Interest", desc:"This unit's money gain rises by a further +2.5% every wave, and never stops climbing." } },
+        passive:{ name:"Compounding Interest", desc:"This unit's money gain rises by a further +2.5% every wave, up to +100% (40 waves)." } },
     "Unretractable": { rarity:"Legendary", hyper:true, stats:{}, money:2.00, effect:"hyper_unretractable", desc:"+100% Money Gain",
         passive:{ name:"Diminishing Returns", desc:"This unit's money gain falls by 4% every wave. Big up front, worth less the longer the run drags on." } },
 
@@ -1106,7 +1113,7 @@ const TRAITS = {
         passive:{ name:"Court Of Poison", desc:"For every ally standing in this unit's range, its DOT damage rises by a further +10%." } },
     "Emperor":   { rarity:"Celestial", hyper:true, stats:{ dmg:2.35, spa:1.20, rng:1.45, critChance:0.20, critDamage:0.40 }, effect:"hyper_emperor",
         desc:"+135% Dmg, +20% SPA, +45% Range, +20% Crit, +40% Crit Dmg",
-        passive:{ name:"Unbroken Streak", desc:"Every critical hit grants +10% Crit Chance and +10% Crit Damage. Stacks, and holds for as long as this unit keeps critting. The moment an attack fails to crit, the whole streak is lost." } },
+        passive:{ name:"Unbroken Streak", desc:"Every critical hit grants +10% Crit Chance and +10% Crit Damage. Stacks up to 10 times, and holds for as long as this unit keeps critting. The moment an attack fails to crit, the whole streak is lost." } },
     "Khan":      { rarity:"Celestial", hyper:true, stats:{ dmg:1.95, spa:0.45, rng:1.20 }, barGain:1.25, effect:"hyper_khan",
         desc:"+95% Dmg, -55% SPA, +20% Range, +25% Bar Gain",
         passive:{ name:"The Horde Grows", desc:"This unit's special bars fill 25% faster, and it gains +1% Damage for every 1% those bars are filled. A unit with several bars stacks the effect across all of them." } },
@@ -1482,7 +1489,7 @@ const UNITS_DB = [
         ],
         isStageDrop: false, isEvolved: true
     },
-    { id: 62, name: "Killua (Godspeed)", rarity: "Mythic", icon: "💨", image: "img/units/mythic/killua_godspeed.png", tags: ["Hunter x Hunter", "Human", "Hero", "Male"], stats: { dmg: 99, rng: 190, spa: 0.2 }, cost: 1600, aoe: "Line", aoeVal: 45,
+    { id: 62, name: "Killua (Godspeed)", rarity: "Mythic", icon: "💨", image: "img/units/mythic/killua_godspeed.png", tags: ["Hunter x Hunter", "Human", "Hero", "Male"], stats: { dmg: 75, rng: 190, spa: 0.2 }, cost: 1600, aoe: "Line", aoeVal: 45,
         isEvolved: true,
         statuses: [{ type: 'stun', duration: 3 }],
         passives: [
@@ -1927,7 +1934,7 @@ const UNITS_DB = [
             { type: "Earth's Sorcery Is Quite Advanced", desc: "Every time this unit attacks, increase Range by +5%, up to +50%. Upon reaching the cap, use 'Domain Expansion: Otherworld Between Darkness and Light: Reverse Transcendence' and reset this Range boost back to +0%." },
             { type: "Domain Expansion: Otherworld Between Darkness and Light: Reverse Transcendence", desc: "This is not a MANUAL ABILITY, and can only proc through 'Earth's Sorcery Is Quite Advanced'. Opens for 10s: any attack from any unit that deals more damage than an enemy in range has HP left trickles the leftover damage to the nearest other enemy also in range." },
             { type: "Foreign Cursed Energy", desc: "Attacks randomly inflict Bleed or Stun. If an enemy has both Bleed AND Stun and is hit by this unit, also inflict Divine Bleed." },
-            { type: "Brawl Between Divine Beings", desc: "For every enemy killed by this unit while afflicted with Divine Bleed, gain +2.5% Damage. (Stacking, permanent.)" },
+            { type: "Brawl Between Divine Beings", desc: "For every enemy killed by this unit while afflicted with Divine Bleed, gain +2.5% Damage. (Stacking up to 40 times, permanent.)" },
             { type: "[ADAPT] / [OVERCOME]", desc: "Swaps between [ADAPT] and [OVERCOME] on each attack. [ADAPT]: for every unique enemy type in range, gain +45% Damage on your next attack (wipes after use). [OVERCOME]: for every unique enemy type in range, gain -10% SPA on your next attack (wipes after use)." },
             { type: "Battle Between The Divine", desc: "This unit cannot be stunned; instead, activate [ADAPT] and [OVERCOME] at the same time (stacking if already active)." }
         ]
@@ -2039,11 +2046,11 @@ const UNITS_DB = [
         isStageDrop: true,
         passives: [
             { type: "Innocent Animal", desc: "This unit cannot be Stunned or debuffed." },
-            { type: "Black Cat Luck", desc: "This unit ALSO generates Money Per Wave, equal to 50% of its current Damage." }
+            { type: "Black Cat Luck", desc: "This unit ALSO generates Money Per Wave, equal to 20% of its current Damage." }
         ],
         evolvesTo: "Yoruichi (Shunkō)", evolutionCost: { Legendary: 5, Mythic: 2 }
     },
-    { id: 153, name: "Yoruichi (Shunkō)", rarity: "Mythic", icon: "⚡", image: "img/units/mythic/yoruichi_shunko.png", tags: ["Bleach", "Soul Reaper", "Female"], stats: { dmg: 148, rng: 120, spa: 0.5 }, cost: 1400, aoe: "Line", aoeVal: 65, statuses: [{ type: 'vulnerable', value: 0.20, duration: 5 }],
+    { id: 153, name: "Yoruichi (Shunkō)", rarity: "Mythic", icon: "⚡", image: "img/units/mythic/yoruichi_shunko.png", tags: ["Bleach", "Soul Reaper", "Female"], stats: { dmg: 115, rng: 120, spa: 0.5 }, cost: 1400, aoe: "Line", aoeVal: 65, statuses: [{ type: 'vulnerable', value: 0.20, duration: 5 }],
         isEvolved: true,
         passives: [
             { type: "Shunpo Master", desc: "When an enemy leaves this unit's range, teleport to the closest open spot next to that enemy (never on other units or paths). One use per enemy." },
@@ -2960,7 +2967,17 @@ const EQUIPMENT_DB = [
     { id: 133, name: "Rango", rarity: "Mythic", icon: "🦎", image: "img/equips/mythic/rango.png",
       desc: "[\"It Only Ever Takes...\"] - This unit's SPA is tripled, and it gains +15% Damage per 0.5s of SPA. [\"One Shot.\"] - The first attack against any enemy deals 2x Damage; every attack after that on the same enemy is 3x weaker. If the enemy dies to that first shot, the leftover damage ricochets to the nearest enemy without counting as an attack." },
     { id: 134, name: "The Peacemaker", rarity: "Celestial", icon: "🔫", image: "img/equips/celestial/the_peacemaker.png", requiresTag: ["Hero", "Horse Rider"],
-      desc: "[\"Let's settle this like men.\"] - Enemies entering this unit's range gain Deadeye. [Quickdraw] - Every consecutive kill on a Deadeye enemy shortens the Deadeye timer by 0.01s; going 3s without one refreshes it back to 5s. [\"Honor System\"] - This unit carries an HONOR bar from -100 to 100, starting at 0. Killing a Deadeye enemy moves it by a random 1-50 in either direction. Every 5 Honor below 0 grants 1.01x Damage; every 5 Honor above 0 grants 0.99x SPA." }
+      desc: "[\"Let's settle this like men.\"] - Enemies entering this unit's range gain Deadeye. [Quickdraw] - Every consecutive kill on a Deadeye enemy shortens the Deadeye timer by 0.01s; going 3s without one refreshes it back to 5s. [\"Honor System\"] - This unit carries an HONOR bar from -100 to 100, starting at 0. Killing a Deadeye enemy moves it by a random 1-50 in either direction. Every 5 Honor below 0 grants 1.01x Damage; every 5 Honor above 0 grants 0.99x SPA." },
+
+    /* ================= CHRISTMAS EVENT GEAR (Dec 13) =================
+       Bought from the Christmas Shop with Candy Canes, never rolled from a banner or a capsule
+       (`isEventGear`). `grantsTags` adds tags to whoever wears it, read through getUnitTags(). */
+    { id: 135, name: "Jack O' Lantern", rarity: "Celestial", icon: "🎃", image: "img/equips/celestial/jack_o_lantern.png", isEventGear: true, grantsTags: ["Horse Rider"],
+      desc: "[Headless?] - This unit's attacks inflict Burn, and Burn from this unit lasts 2x as long. [Horseman!] - This unit gains the 'Horse Rider' tag. If it was already a Horse Rider, it gains 1.25x Horse Speed at all times. [The Steed Of The Dead] - Whenever this unit hits a Burning enemy, the Burn is Detonated for 2x its damage." },
+    { id: 136, name: "Trick or Treat Bag", rarity: "Mythic", icon: "🛍️", image: "img/equips/mythic/trick_or_treat_bag.png", isEventGear: true, grantsTags: ["Christmas Event"],
+      desc: "[\"Anything good?\"] - This unit gains the 'Christmas Event' tag. [TRICK!] - If this unit would be Stunned, the Stun goes to another ally in Range instead (2 minute cooldown). With no ally in Range, this unit takes it." },
+    { id: 137, name: "Costume", rarity: "Legendary", icon: "🎭", image: "img/equips/legendary/costume.png", isEventGear: true, grantsTags: ["Christmas Event"],
+      desc: "[Masked] - This unit gains the 'Christmas Event' tag." }
 ];
 
 const STATUS_EFFECTS_DB = {
@@ -3193,7 +3210,7 @@ const STATUS_EFFECTS_DB = {
         name: "Infestation",
         icon: "🐛",
         color: "#badc58",
-        desc: "A weaker Poison that stacks. Every stack drains 1% of the target's MAX health per second. At 10 stacks it HATCHES: the enemy instantly takes 20% of the caster's CURRENT Damage and every stack is cleared.",
+        desc: "A weaker Poison that stacks. Every stack drains 1% of the target's MAX health per second. At 5 stacks it HATCHES: the enemy instantly takes 20% of the caster's CURRENT Damage and every stack is cleared.",
         notes: "The whole thing runs on one 5 second timer, which every new stack refreshes. If it runs out, the stacks are lost. An [Infestation Hatching] counts as its own event, and some units react to one going off nearby.",
         matches: ["Infestation", "Infest", "Infested", "Infestation Hatching"]
     }
@@ -3215,7 +3232,7 @@ const SLEEPING_VARIANCE = 0.50;
    (one status object carrying a stack count, its timer refreshed by every new stack) because it is
    described as a weaker Poison: 1% of max health per stack per second against Poison's 5%. */
 const BETRAYAL_DEFAULT_DURATION = 20;
-const INFESTATION = { pctMaxHpPerStack: 0.01, duration: 5, hatchAt: 10, hatchPctCasterDmg: 0.20 };
+const INFESTATION = { pctMaxHpPerStack: 0.01, duration: 5, hatchAt: 5, hatchPctCasterDmg: 0.20 };
 
 /* What Chaos can roll. Every one of these is a control or utility effect, nothing here deals damage
    directly or over time, so a Chaos hit can never be a damage roll wearing a disguise. Chaos itself
@@ -3637,12 +3654,12 @@ const MANOR_CARDS = [
     { id: 'slowing',      name: "Slowing",      rarity: 'Rare',      icon: "🐌", candy: 15, desc: "+20% SPA for every unit (they attack slower)." },
     { id: 'blinding',     name: "Blinding",     rarity: 'Rare',      icon: "🌫️", candy: 15, desc: "-20% RNG for every unit." },
     // Legendary: a rule change for Candy Canes.
-    { id: 'fragile',      name: "Fragile",      rarity: 'Legendary', icon: "🥚", candy: 35, desc: "Selling a unit, by any means, SHATTERS it instead: $0 back and it can't be placed again this run." },
+    { id: 'fragile',      name: "Fragile",      rarity: 'Legendary', icon: "🥚", candy: 15, desc: "Selling a unit, by any means, SHATTERS it instead: $0 back and it can't be placed again this run." },
     { id: 'confused',     name: "Confused",     rarity: 'Legendary', icon: "💫", candy: 40, desc: "After every attack, a unit has a 5% chance to stun itself for 2s. Each extra copy: +5% chance." },
     { id: 'decaying',     name: "Decaying",     rarity: 'Legendary', icon: "🦴", candy: 40, desc: "Every upgrade a unit has costs it 10% DMG (compounding). Each extra copy: +10% per upgrade." },
     { id: 'chaos',        name: "Chaos",        rarity: 'Legendary', icon: "🎲", candy: 'chaos', desc: "Rolls anywhere from -50% to +50% Candy Cane Gain when you take it. Roll a negative and your next draw is nothing but Chaos cards." },
     { id: 'burnout',      name: "Burnout",      rarity: 'Legendary', icon: "🔥", candy: 35, desc: "Using a manual ability (not a toggle) gives that unit +30% SPA for 10s. Each extra copy: +10s." },
-    { id: 'unfocused',    name: "Unfocused",    rarity: 'Legendary', icon: "😵", candy: 20, desc: "Every attack has a 2.5% chance to miss and hit nothing. Each extra copy: +2.5% chance." },
+    { id: 'unfocused',    name: "Unfocused",    rarity: 'Legendary', icon: "😵", candy: 10, desc: "Every attack has a 2.5% chance to miss and hit nothing. Each extra copy: +2.5% chance." },
     // Mythical: the mansion fights back.
     { id: 'haunted',      name: "Haunted",      rarity: 'Mythical',  icon: "👻", candy: 75, desc: "Every 20s a random unit spends 10s attacking a Ghost somewhere on the map. It can't be hurt. Each extra copy: one more unit is haunted." },
     { id: 'ritual',       name: "Ritual",       rarity: 'Mythical',  icon: "🕯️", candy: 60, desc: "Every 5th wave an extra Boss spawns. Each extra copy: one more Boss." },
@@ -3670,6 +3687,8 @@ const HALLOWEEN_SHOP = [
             { kind: 'reroll', amount: 10,               price: 1200, limit: 5 },
             { kind: 'item',   id: 'trait_luck_potion',  price: 1500, limit: 3 },
             { kind: 'item',   id: 'super_lucky_potion', price: 3000, limit: 2 },
+            { kind: 'item',   id: 'lucky_drop_potion',  price: 2000, limit: 3 },   // Dec 13, price my pick
+            { kind: 'item',   id: 'ultra_lucky_potion', price: 6000, limit: 1 },   // Dec 13, price my pick
             { kind: 'shards', rarity: 'Legendary', amount: 12, price: 2000, limit: 3 },
             { kind: 'shards', rarity: 'Mythic',    amount: 6,  price: 4000, limit: 2 },
             { kind: 'shards', rarity: 'Celestial', amount: 2,  price: 9000, limit: 1 }
@@ -3711,9 +3730,21 @@ const HALLOWEEN_SHOP = [
         ]
     },
     {
+        id: 'boosters', title: "🎃 Boosters", icon: '🎃',
+        note: "Totems. Enable them from the Inventory.",
+        stock: [
+            { kind: 'item', id: 'pumpkin_totem', price: 30000, limit: 1, maxOwned: 1 },   // prices my pick, Dec 13
+            { kind: 'item', id: 'candy_bag',     price: 5000,  limit: 1, maxOwned: 4 }    // 1 per restock, 4 in total
+        ]
+    },
+    {
         id: 'others', title: "🕸️ Others", icon: '🕸️',
-        empty: "The Jack o' Lantern and the Pumpkin Totem land here once they're built.",
-        stock: []
+        note: "Event equipment. You can only hold one of each.",
+        stock: [
+            { kind: 'equip', id: 135, price: 40000, limit: 1 },   // Jack O' Lantern (prices my pick, Dec 13)
+            { kind: 'equip', id: 136, price: 25000, limit: 1 },   // Trick or Treat Bag
+            { kind: 'equip', id: 137, price: 10000, limit: 1 }    // Costume
+        ]
     }
 ];
 
@@ -4195,7 +4226,7 @@ UNITS_DB.push(
             { type: "Hive Mind", desc: "A Stun landed on this unit is moved onto one of its summons in Range instead. With no summon to move it to, this unit takes it." },
             { type: "True Adamantium Shell", desc: "The first time this unit would be shattered or sold, it refuses. This works once per match." },
             { type: "Self Love", desc: "A debuff landed on this unit is 25% weaker for every summon in Range, and each of those summons is handed that 25%. With four summons standing with it, the debuff misses this unit entirely and lands on them." },
-            { type: "\"Meant to be new\"", desc: "MANUAL ABILITY (MENU ABILITY): open the Machine menu and spend [MACHINES] on summons. A Mechanical Husk costs 1, an Advanced Husk 3, a Splitting Husk 5, and a Machine Factory 20." },
+            { type: "\"Meant to be new\"", desc: "MANUAL ABILITY (MENU ABILITY): open the Machine menu and spend [MACHINES] on summons, then pick where each one goes inside this unit's Range. A Mechanical Husk costs 1, an Advanced Husk 3, a Splitting Husk 5, and a Machine Factory 20." },
             { type: "\"Meant to be beautiful.\"", desc: "This unit gains +10% Damage for every summon of its own in Range." }
         ]
     },
@@ -4456,7 +4487,7 @@ UNITS_DB.push(
         passives: [
             { type: "Overlord: Despair Aura", desc: "Every ally in Range with less Damage than this unit attacks 25% slower, or 50% slower if their SPA is more than five seconds adrift of its own." },
             { type: "Nullification: Emotions", desc: "MANUAL ABILITY (TOGGLE ABILITY): while it is on, every boost handed to this unit becomes [MANA] instead, one point a second for each percent it was worth." },
-            { type: "[MANA] Points", desc: "This unit has a [MANA] bar starting at 1,000. After three seconds without attacking it refills at 5% of its maximum a second." },
+            { type: "[MANA] Points", desc: "This unit has a [MANA] bar starting at 1,000. It always refills at 1.5% of its maximum a second, and at 5% a second instead after three seconds without attacking." },
             { type: "Preparation Boosting", desc: "MANUAL ABILITY (TOGGLE ABILITY): drains 10% of maximum [MANA] a second. Every 100 drained is +7.5% Damage for 35 seconds, stacking, and each new stack refreshes them all." },
             { type: "Arcane Growth", desc: "Every enemy that dies Decaying in Range raises maximum [MANA] by 25." },
             { type: "[OVERLORD SPELLS]", desc: "MANUAL ABILITY (MENU ABILITY): the spell book. The low spells are open from the start, the high spells once maximum [MANA] reaches 5,000, and the world spells at 10,000. A world spell takes its cost off the maximum as well as the bar." }
@@ -4476,7 +4507,7 @@ UNITS_DB.push(
         passives: [
             { type: "[SWARMING]", desc: "This unit has a [SWARMING] bar, from 0 to 100%." },
             { type: "\"I LOVE THE TASTE OF IRON!!\"", desc: "Every allied tower sold or shattered in Range adds +20% to the [SWARMING] bar." },
-            { type: "CONSUME", desc: "MANUAL ABILITY (60s Cooldown): pick an enemy anywhere on the map. If this unit's Damage is higher than what that enemy has left, it is eaten on the spot, and both \"I LOVE THE TASTE OF IRON!!\" and [Swarm Growth] fire without needing their own reasons." },
+            { type: "CONSUME", desc: "MANUAL ABILITY (30s Cooldown): pick an enemy anywhere on the map. If this unit's Damage is higher than what that enemy has left, it is eaten on the spot, and both \"I LOVE THE TASTE OF IRON!!\" and [Swarm Growth] fire without needing their own reasons." },
             { type: "[Swarm Growth]", desc: "Every time the [SWARMING] bar fills it empties again and this unit gains one [GROWTH] stack." },
             { type: "[GROWTH]", desc: "A count with no ceiling. This unit grows 5% larger per stack, and stops looking any bigger past three times its size, though the count carries on." }
         ],
@@ -4491,10 +4522,10 @@ UNITS_DB.push(
         passives: [
             { type: "[SWARMING]", desc: "This unit has a [SWARMING] bar, from 0 to 100%." },
             { type: "\"I LOVE THE TASTE OF IRON!!\"", desc: "Every allied tower sold or shattered in Range adds +20% to the [SWARMING] bar." },
-            { type: "CONSUME", desc: "MANUAL ABILITY (60s Cooldown): pick an enemy anywhere on the map. If this unit's Damage is higher than what that enemy has left, it is eaten on the spot, and both \"I LOVE THE TASTE OF IRON!!\" and [Swarm Growth] fire without needing their own reasons. Pick an ALLY with less Damage than this unit and it eats that instead, shattering it and taking its Equipment, Pet, Trait and Damage." },
+            { type: "CONSUME", desc: "MANUAL ABILITY (30s Cooldown): pick an enemy anywhere on the map. If this unit's Damage is higher than what that enemy has left, it is eaten on the spot, and both \"I LOVE THE TASTE OF IRON!!\" and [Swarm Growth] fire without needing their own reasons. Pick an ALLY with less Damage than this unit and it eats that instead, shattering it and taking its Equipment, Pet, Trait and Damage." },
             { type: "[Swarm Growth]", desc: "Every time the [SWARMING] bar fills it empties again and this unit gains one [GROWTH] stack." },
             { type: "[GROWTH]", desc: "A count with no ceiling. This unit grows 5% larger per stack, and stops looking any bigger past three times its size, though the count carries on." },
-            { type: "[Insect Boons]", desc: "Every [Infestation Hatching] on an enemy in Range adds +2.5% to the [SWARMING] bar." },
+            { type: "[Insect Boons]", desc: "Every [Infestation Hatching] on an enemy in Range adds +10% to the [SWARMING] bar." },
             { type: "[Blattokinesis]", desc: "MANUAL ABILITY (TOGGLE ABILITY): while it is on this unit stops attacking and builds Cockroach Swarms instead, up to three at a time. Each one costs 10 [GROWTH] stacks." },
             { type: "Heavy Handed", desc: "This unit gains +3% Damage per [GROWTH] stack." },
             { type: "[PARTHENOGENISIS]", desc: "MANUAL ABILITY (180s Cooldown), hidden until this unit has 30 [GROWTH] stacks: it stops attacking for 15 seconds and then splits. The copy has no abilities of its own and shares every upgrade, passive and bar, and it does whatever this unit does. Its Damage is 65% of whatever made it, so a copy of a copy is weaker again." }
@@ -4615,12 +4646,40 @@ UNITS_DB.push(
 
 const HALLOWEEN_CAPSULE = {
     candy: { chance: 0.50, min: 50, max: 500, skew: 2.5 },
-    pet:   { chance: 0.35, pool: [] },   // PETS_DB ids
+    pet:   { chance: 0.35, pool: ['zero'] },   // PETS_DB ids (Zero, Dec 13)
     // Which unit: first a rarity by these weights, then an even pick inside it (balance pass, Dec 9).
     // While the pet pool is empty, the pet roll becomes a unit roll instead of Candy Canes.
     unitRarityWeights: { Legendary: 45, Mythic: 30, Celestial: 18, Secret: 7 },
     unit:  { chance: 0.30, pool: [191, 193, 195, 198, 201, 203, 205, 207, 210, 212, 218, 220, 222, 224, 226, 228, 231] }   // UNITS_DB ids (base forms only, they evolve)
 };
+
+/* The rest of the Christmas Event's stock (Dec 13): potions, totems, gear and Zero. Every number
+   here is from the update doc; shop prices live in HALLOWEEN_SHOP. */
+const CHRISTMAS_EXTRAS = {
+    trickShare: 0.20,         // [Trick] / [Treat], the slice of each stat that changes hands
+    trickDuration: 90,
+    trickCooldown: 120,       // per unit
+    trickFirstDelay: 15,      // a freshly placed unit waits this long before its first visit
+    trickWalkSpeed: 160,      // px a second, there and back
+    bagStunCooldown: 120,     // Trick or Treat Bag, TRICK!
+    lanternBurn: 2,           // Jack O' Lantern, Headless?
+    lanternHorse: 1.25,       // ...Horseman!, for units that were already Horse Riders
+    steedDetonate: 2,         // ...The Steed Of The Dead
+    candyBagDmg: 0.25,        // per Candy Bag owned, Christmas Mansion only
+    candyBagMax: 4,
+    zeroSight: 0.5,           // Zero, Leading The Way: share of Range
+    zeroCandy: 0.20,          // Zero, Candy Frenzy
+    luckyDrop: { drop: 1.25, currency: 1.25 },
+    ultraLucky: { luck: 3, drop: 1.35, currency: 1.30 }
+};
+/* COPYABLE PASSIVES (Dec 13). The names a copier may take through Unit.copyPassive(). Empty on
+   purpose: add a name here once its passive is known to work on a unit that isn't its owner (it
+   is only checked through the unit's passive list, not its name or a bar). passiveIndexReport()
+   in the console lists the ones that need a look first. */
+const COPYABLE_PASSIVES = [];
+
+// The passive the Pumpkin Totem hands out (the doc's own wording, Dec 13).
+const TRICK_OR_TREAT_PASSIVE = { type: '"Trick or Treat!"', desc: "Every 2 minutes this unit walks over to a random unit in its Range that also has this passive, and that unit either [Trick]s or [Treat]s it for 90 seconds, then it walks back. [Trick]: the other unit takes 20% of this unit's Damage, gives it 20% of its SPA, and takes 20% of its Range. [Treat]: the other unit gives 20% of its Damage, takes 20% of this unit's SPA, and gives 20% of its Range." };
 
 const ITEMS_DB = [
     // Normal Items
@@ -4638,6 +4697,9 @@ const ITEMS_DB = [
     { id: 'banner_luck_potion', name: "Banner Luck Potion", type: "Consumable", img: 'img/items/banner_luck_potion.png', desc: "Doubles your luck on unit and equipment summons for 1 hour.", duration: 3600 },
     { id: 'trait_luck_potion', name: "Trait Luck Potion", type: "Consumable", img: 'img/items/trait_luck_potion.png', desc: "Doubles your luck on trait rerolls for 1 hour.", duration: 3600 },
     { id: 'super_lucky_potion', name: "Super Lucky Potion", type: "Consumable", img: 'img/items/super_lucky_potion.png', desc: "Grants 2.5x luck on both summons and traits for 1 hour. This effect stacks with other potions.", duration: 3600 },
+    // Christmas Event potions (Dec 13). Lucky Drop counts STAGES rather than time: see stageLuckMults() in classes.js.
+    { id: 'lucky_drop_potion', name: "Lucky Drop Potion", type: "Consumable", icon: "🍀", img: 'img/items/lucky_drop_potion.png', desc: "The next 5 stages you complete (Portals, Story, anything else) have 25% higher odds on dropped rewards, and +25% currency rewards.", stages: 5 },
+    { id: 'ultra_lucky_potion', name: "Ultra Lucky Potion", type: "Consumable", icon: "🌟", img: 'img/items/ultra_lucky_potion.png', desc: "3x luck on summons and traits for 1 hour. For that hour, dropped rewards also have 35% higher odds and currency rewards are 30% higher. Stacks with Lucky Drop, Trait Luck and Banner Luck potions.", duration: 3600 },
 
     // Experience Boosters
     { id: 'soul_candy', name: "Soul Candy", type: "Experience Booster", icon: "🍬", img: 'img/items/soul_candy.png', desc: "A green candy that ejects a soul. Feed it to a unit to grant experience, 200 XP per candy. Drops from Soul Society (Act 6) and its Blood War raid (Act 6).", xpPer: 200 },
@@ -4675,6 +4737,10 @@ const ITEMS_DB = [
             spa: 0.75  // -25%
         }
     },
+
+    // Christmas Event totems (Dec 13). Enabled from the Inventory like any other totem.
+    { id: 'pumpkin_totem', name: "Pumpkin Totem", type: "Totem", icon: "🎃", img: 'img/items/pumpkin_totem.png', desc: "While enabled, every unit with the 'Christmas Event' tag gains the \"Trick or Treat!\" passive." },
+    { id: 'candy_bag', name: "Candy Bag", type: "Totem", icon: "🍬", img: 'img/items/candy_bag.png', maxOwned: 4, desc: "While enabled, every unit gains +25% Damage in the Christmas Mansion for each Candy Bag you own (up to 4). One per shop restock." },
 
     // Portals
     { id: 'portal_t1',     name: "Portal (Tier I)",     type: "Portal", icon: "🌀", rarity: "Rare",      desc: "A shimmering green portal. Opens a modified stage with 1 easy modifier. Consumed on use." },
@@ -4841,7 +4907,7 @@ const PETS_DB = [
         desc: "This little Stephen Curry never misses from deep.",
         passives: [
             { id: '3_pointer', name: "3 Pointer", desc: "Enemies in the far half of this unit's range take 2x damage. Enemies in the near half take 0.5x damage." },
-            { id: 'goat_shooter', name: "Greatest Shooter Of All Time", desc: "Every time this unit kills an enemy in the far half of its range, gain +10% Damage. This stacks infinitely, but the bonus vanishes when it kills an enemy in the near half." }
+            { id: 'goat_shooter', name: "Greatest Shooter Of All Time", desc: "Every time this unit kills an enemy in the far half of its range, gain +10% Damage. This stacks up to 20 times (+200%), but the bonus vanishes when it kills an enemy in the near half." }
         ]
     },
     {
@@ -4857,7 +4923,7 @@ const PETS_DB = [
         desc: "Farm Unit Exclusive. Lady Luck's favorite.",
         passives: [
             { id: 'gambling_issues', name: "Gambling Issues", desc: "Farm Unit Exclusive: Every time this unit generates money, multiply it by a random whole number from 0x to 6x." },
-            { id: 'jackpot', name: "Jackpot", desc: "Rolling a perfect 6x permanently adds that multiplier as a base to future money gains (stacks forever). Rolling a 0x removes all stacks." }
+            { id: 'jackpot', name: "Jackpot", desc: "Rolling a perfect 6x permanently adds +1x as a base to future money gains (stacks). Rolling a 0x removes all stacks." }
         ]
     },
 
@@ -4918,6 +4984,17 @@ const PETS_DB = [
         passives: [
             { id: 'cell_collection', name: "Cell Collection", desc: "Fusion-tag Exclusive: This unit gains +50% Damage per Fusion-tag unit in range. The bonus never drops, if a fusion unit leaves or is shattered, the buff stays." },
             { id: 'natural_correction', name: "Natural Correction", desc: "For every enemy in range, gain +1% AOE Value and -1% SPA. This stacks and lingers for 0.5s after the enemies are gone." }
+        ]
+    },
+
+    // ===== CHRISTMAS EVENT (Dec 13) =====
+    // Only from Christmas Capsules: `eventOnly` keeps it out of the normal capsule's pet pool.
+    {
+        id: 'zero', name: "Zero", icon: "👻", image: "img/pets/zero.png", rarity: "Mythic", eventOnly: true,
+        desc: "A Christmas Event pet, found in Christmas Capsules.",
+        passives: [
+            { id: 'leading_the_way', name: "Leading The Way", desc: "Hidden enemies within 50% of this unit's Range can be seen and targeted." },
+            { id: 'candy_frenzy', name: "Candy Frenzy", desc: "While this unit is placed, Candy Cane gain is increased by +20%." }
         ]
     }
 ];

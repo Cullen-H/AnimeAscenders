@@ -138,7 +138,84 @@ function getUnitTags(unit) {
     if (!unit) return [];
     const base = (unit.db && unit.db.tags) || [];
     const extra = unit.extraTags || [];
-    return extra.length ? [...base, ...extra] : base;
+    const gear = gearGrantedTags(unit);
+    if (!extra.length && !gear.length) return base;
+    return [...new Set([...base, ...extra, ...gear])];
+}
+
+// Tags handed over by worn equipment (`grantsTags`): the Christmas Event gear, Dec 13.
+function gearGrantedTags(unit) {
+    const ids = [];
+    if (unit.equipmentId != null) ids.push(unit.equipmentId);
+    if (unit.fusionEquipIds) unit.fusionEquipIds.forEach(i => { if (!ids.includes(i)) ids.push(i); });
+    if (!ids.length) return [];
+    const out = [];
+    ids.forEach(id => { const q = EQUIPMENT_DB.find(e => e.id === id); if (q && q.grantsTags) out.push(...q.grantsTags); });
+    return out;
+}
+
+/* LUCKY DROP / ULTRA LUCKY POTIONS (Dec 13). What they do to one stage's rewards right now:
+   `drop` scales drop odds, `currency` scales Gems and Candy Canes. Lucky Drop counts stages
+   (spendLuckyDropStage, once per win); Ultra Lucky runs on the clock. */
+function stageLuckMults() {
+    const X = CHRISTMAS_EXTRAS, now = Date.now(), pots = (player && player.activePotions) || [];
+    let drop = 1, currency = 1;
+    if (pots.some(p => p.id === 'lucky_drop' && (p.stagesLeft || 0) > 0)) { drop *= X.luckyDrop.drop; currency *= X.luckyDrop.currency; }
+    if (pots.some(p => p.id === 'ultra_lucky' && p.endTime > now)) { drop *= X.ultraLucky.drop; currency *= X.ultraLucky.currency; }
+    return { drop, currency };
+}
+function ultraLuckyActive() {
+    return ((player && player.activePotions) || []).some(p => p.id === 'ultra_lucky' && p.endTime > Date.now());
+}
+/* ================= THE PASSIVE INDEX (Dec 13) =================
+   Every passive in the game, by name, built from UNITS_DB the first time it is asked for. It is
+   groundwork for future copiers and evolutions: nothing in the game reads it yet, and Yuta's
+   [COPY] and Chrollo's [STUDY] keep their own systems.
+     owners    the unit ids that list it
+     variants  one entry per different description, when the same name means different things
+     needsBar  some owner runs it off a bar (Mana, Swarming, TP...) a copier would not have
+     copyable  only what COPYABLE_PASSIVES allows: a copier can take it and it works as written */
+const PASSIVE_BAR_FLAGS = ['atomizedBar', 'expBar', 'manaBar', 'reconBar', 'soulBar', 'spinBar', 'staminaBar', 'swarmingBar', 'tpBar'];
+let _passiveIndex = null;
+function getPassiveIndex() {
+    if (_passiveIndex) return _passiveIndex;
+    const idx = {};
+    UNITS_DB.forEach(db => (db.passives || []).forEach(p => {
+        if (!p || !p.type) return;
+        const e = idx[p.type] = idx[p.type] || { name: p.type, owners: [], variants: [], needsBar: false, copyable: false };
+        if (!e.owners.includes(db.id)) e.owners.push(db.id);
+        let v = e.variants.find(x => x.desc === p.desc);
+        if (!v) e.variants.push(v = { desc: p.desc, owners: [] });
+        if (!v.owners.includes(db.id)) v.owners.push(db.id);
+        if (PASSIVE_BAR_FLAGS.some(f => db[f])) e.needsBar = true;
+    }));
+    (typeof COPYABLE_PASSIVES !== 'undefined' ? COPYABLE_PASSIVES : []).forEach(name => { if (idx[name]) idx[name].copyable = true; });
+    return _passiveIndex = idx;
+}
+function isPassiveCopyable(name) {
+    const e = getPassiveIndex()[name];
+    return !!(e && e.copyable);
+}
+/* For the console: the names that need a look before they can go on COPYABLE_PASSIVES (shared
+   names with different effects, and the ones tied to a bar). */
+function passiveIndexReport() {
+    const all = Object.values(getPassiveIndex());
+    return {
+        total: all.length,
+        copyable: all.filter(e => e.copyable).map(e => e.name),
+        sameNameDifferentEffect: all.filter(e => e.variants.length > 1).map(e => e.name + ' (' + e.variants.length + ')'),
+        needsBar: all.filter(e => e.needsBar).map(e => e.name)
+    };
+}
+
+// Spends one Lucky Drop stage. Returns the stages left, or null with none running.
+function spendLuckyDropStage() {
+    const pots = (player && player.activePotions) || [];
+    const p = pots.find(x => x.id === 'lucky_drop');
+    if (!p) return null;
+    p.stagesLeft = (p.stagesLeft || 0) - 1;
+    if (p.stagesLeft <= 0) player.activePotions = pots.filter(x => x !== p);
+    return Math.max(0, p.stagesLeft);
 }
 
 // The combined leader-buff multipliers an ally gets from the Ascender in team slot 0.
@@ -333,6 +410,11 @@ function canUnitTarget(unit, enemy, rng) {
     // REVEALED: dragged into the open, so every unit can see it while it lasts.
     if (enemy.statuses && enemy.statuses.some(s => s.type === 'revealed')) return true;
     if (canUnitSeeCamo(unit)) return true;
+    // Zero (pet), Leading The Way: hidden enemies inside half the Range can be targeted (Dec 13).
+    if (unit && typeof unit.hasPetPassive === 'function' && unit.hasPetPassive('leading_the_way')) {
+        const reach = (rng != null ? rng : unit.getStats().rng) * CHRISTMAS_EXTRAS.zeroSight;
+        if (Math.hypot(enemy.x - unit.x, enemy.y - unit.y) <= reach) return true;
+    }
     // Mai, Thermal Scopes: three quarters of her Range is lit up whatever is standing in it.
     if (unit && (unit.passives || []).some(p => p.type === "Thermal Scopes")) {
         const reach = (rng != null ? rng : unit.getStats().rng) * MAI.thermalRange;
@@ -769,7 +851,9 @@ class GameEngine {
     winGame() {
         this.active = false;
         let rewards = { gems: 0, shards: {}, unit: null, equip: null, items: [] };
-        const rMult = this.rewardMult || 1.0; 
+        // Lucky Drop / Ultra Lucky potions raise every drop chance through rMult (Dec 13).
+        const _luck = stageLuckMults();
+        const rMult = (this.rewardMult || 1.0) * _luck.drop; 
 
         if (this.mode === 'challenge') {
             const type = this.challengeType || 'normal';
@@ -821,7 +905,7 @@ class GameEngine {
         } else if (this.mode === 'portal') {
             // Portal win: Candy Canes by tier (v1.4, Summer Capsules and new Portals are retired).
             const tier = this.portalTier;
-            const candy = PORTAL_CANDY_REWARD[tier] || PORTAL_CANDY_REWARD[1];
+            const candy = Math.round((PORTAL_CANDY_REWARD[tier] || PORTAL_CANDY_REWARD[1]) * (1 + this.zeroCandyPct() / 100));
             player.currencies = player.currencies || {};
             player.currencies.candy = (player.currencies.candy || 0) + candy;
             rewards.candy = candy;
@@ -961,6 +1045,19 @@ class GameEngine {
             });
             if (typeof unlockAchievement === 'function') unlockAchievement('ms_wandering');
         }
+
+        /* Lucky Drop / Ultra Lucky (Dec 13): the currency bonus lands on top of everything above,
+           and then this win spends one of the Lucky Drop potion's stages. */
+        if (_luck.currency > 1) {
+            if (rewards.gems) rewards.gems = Math.floor(rewards.gems * _luck.currency);
+            if (rewards.candy) {
+                const extra = Math.floor(rewards.candy * (_luck.currency - 1));
+                player.currencies.candy = (player.currencies.candy || 0) + extra;
+                rewards.candy += extra;
+            }
+        }
+        const _dropLeft = spendLuckyDropStage();
+        if (_dropLeft != null) showNotification(_dropLeft > 0 ? `🍀 Lucky Drop: ${_dropLeft} stage${_dropLeft === 1 ? '' : 's'} left.` : "🍀 Your Lucky Drop Potion has run out.", 'info');
 
         setTimeout(() => endGame('win', rewards), 1500);
     }
@@ -2181,7 +2278,7 @@ class GameEngine {
                 const roll = Math.floor(Math.random() * 7); // 0..6
                 if (roll === 0) u.fuzzyBaseMult = 0;         // Jackpot stacks wiped on a 0x
                 const effectiveMult = roll + (u.fuzzyBaseMult || 0);
-                if (roll === 6) u.fuzzyBaseMult = (u.fuzzyBaseMult || 0) + 6; // bank the 6x for the future
+                if (roll === 6) u.fuzzyBaseMult = (u.fuzzyBaseMult || 0) + FUZZY_JACKPOT_BANK; // bank the 6x for the future
                 farmPayout *= effectiveMult;
                 this.visualEffects.push(new DamageNumber(u.x, u.y - 40, `x${effectiveMult}`, roll === 6 ? '#f1c40f' : (roll === 0 ? '#e74c3c' : '#2ecc71')));
             }
@@ -2228,7 +2325,7 @@ class GameEngine {
         // Yoruichi (Cat), Black Cat Luck: also earns money per wave equal to 50% of its current Damage
         this.units.forEach(u => {
             if (!u.active || !u.passives.some(p => p.type === 'Black Cat Luck')) return;
-            let payout = u.getStats().dmg * 0.5 * u.moneyGainMult();
+            let payout = u.getStats().dmg * BLACK_CAT_LUCK_PCT * u.moneyGainMult();
             if (this.hasModifier('bankrupt')) payout *= 0.5;
             if (payout > 0) {
                 this.money += payout;
@@ -2342,7 +2439,16 @@ class GameEngine {
     isEndlessRun() { return this.mode === 'infinite' || !!(this.mode === 'event' && this.eventDef && this.eventDef.endless); }
 
     // The multiplier on the event currency: 1 + every taken card's Candy Cane Gain. Never below zero.
-    eventCurrencyMult() { return this.manor ? Math.max(0, 1 + this.manor.candyPct / 100) : 1; }
+    eventCurrencyMult() {
+        const cards = this.manor ? this.manor.candyPct : 0;
+        const ultra = ultraLuckyActive() ? CHRISTMAS_EXTRAS.ultraLucky.currency : 1;
+        return Math.max(0, 1 + (cards + this.zeroCandyPct()) / 100) * ultra;
+    }
+    // Zero (pet), Candy Frenzy: +20% Candy Cane Gain while it is placed, added like a card's (Dec 13).
+    zeroCandyPct() {
+        return (this.units || []).some(u => u.active && typeof u.hasPetPassive === 'function' && u.hasPetPassive('candy_frenzy'))
+            ? CHRISTMAS_EXTRAS.zeroCandy * 100 : 0;
+    }
 
     /* ================= CHRISTMAS MANSION CARDS =================
        A draft is dealt every 10 waves. Drafts queue: only the oldest is on screen, and each
@@ -5483,7 +5589,11 @@ class Enemy {
                     this.statuses.push({ ...statusObj, stackDmg: 0.05, duration: D(5), originalDuration: D(5) });
                 }
                 break;
-            case 'burn': this.statuses.push({ ...statusObj, dps: atkDmg * 0.15 / 3, duration: D(3), originalDuration: D(3) }); break;
+            case 'burn': {
+                // Jack O' Lantern, Headless?: this wearer's Burn lasts twice as long (Dec 13).
+                const lb = (attacker && typeof attacker.hasEquip === 'function' && attacker.hasEquip(135)) ? CHRISTMAS_EXTRAS.lanternBurn : 1;
+                this.statuses.push({ ...statusObj, dps: atkDmg * 0.15 / 3, duration: D(3) * lb, originalDuration: D(3) * lb }); break;
+            }
             case 'black_flames':
                 if (existing) { existing.duration = 4; }
                 else this.statuses.push({ ...statusObj, dps: atkDmg * 0.25 / 4, duration: D(4), originalDuration: D(4) });
@@ -6337,6 +6447,13 @@ class Unit {
 
         // Cowboy Hat's toggle is an ABILITY, so it needs a passive to hang its button off, the same
         // way the Secret Formula and 62 Cents do. The gear's other effect is purely passive.
+        /* PUMPKIN TOTEM (Dec 13): while it is enabled, every 'Christmas Event' unit carries
+           "Trick or Treat!". Gear that hands out the tag counts; summons never take part. */
+        if ((player.enabledTotems || []).includes('pumpkin_totem') && !this.db.isSummonOnly &&
+            getUnitTags(this).includes('Christmas Event') && !this.passives.some(p => p.type === TRICK_OR_TREAT_PASSIVE.type)) {
+            this.passives.push({ ...TRICK_OR_TREAT_PASSIVE, obtained: true, obtainedFrom: 'Pumpkin Totem' });
+        }
+
         if (this.hasEquip(132)) {
             this.passives.push({ type: '"I Tip My Hat To You"', desc: "TOGGLE ABILITY (0.5s CD): stop attacking, then gain +2.5% Range and +1.5% Damage every 0.5s spent in this mode. The stacks are spent on the next attack." });
         }
@@ -8485,7 +8602,7 @@ class Unit {
            unit keeps critting, one ordinary hit and the whole thing is gone. */
         if (this.hasHyperEffect('hyper_emperor')) {
             if (isCrit) {
-                this.emperorStacks = (this.emperorStacks || 0) + 1;
+                this.emperorStacks = Math.min(EMPEROR_MAX_STACKS, (this.emperorStacks || 0) + 1);
                 gameEngine.visualEffects.push(new DamageNumber(this.x, this.y - 46, `STREAK x${this.emperorStacks}`, "#f1c40f"));
             } else if (this.emperorStacks > 0) {
                 this.emperorStacks = 0;
@@ -9072,6 +9189,18 @@ class Unit {
             if (this.hasEquip(106) && this.sukunaState === 'Fallen') e.applyStatus({type:'bleed', duration: 3 * statusDurationMult}, this);
             if (kamutokeActive) e.applyStatus({type: 'stun', duration: 5}, this);
             if (this.hasEquip(124)) e.applyStatus({type: 'burn'}, this); // Honoyagi
+            /* Jack O' Lantern (Dec 13). The Steed Of The Dead sets off every Burn already on the
+               enemy for twice what it had left, then Headless? lights a fresh one. */
+            if (this.hasEquip(135) && e.active) {
+                const burns = e.statuses.filter(s => s.type === 'burn');
+                const left = burns.reduce((t, s) => t + (s.dps || 0) * Math.max(0, s.duration || 0), 0);
+                if (burns.length) e.statuses = e.statuses.filter(s => s.type !== 'burn');
+                if (left > 0) {
+                    e.takeDamage(left * CHRISTMAS_EXTRAS.steedDetonate, this, { color: '#e67e22' });
+                    gameEngine.visualEffects.push(new DamageNumber(e.x, e.y - 30, "DETONATED", "#e67e22"));
+                }
+                if (e.active) e.applyStatus({ type: 'burn' }, this);
+            }
 
             if (this.hasEquip(121)) { // Jet Black
                 if (this.jetBlackStep % 2 === 0) e.applyStatus({type: 'bleed'}, this);
@@ -9616,6 +9745,15 @@ class Unit {
         if (!gameEngine) return null;
         const from = opts.origin || this;
         let spot = null;
+        /* opts.at: a spot the player picked from the Machine menu (Dec 13). It is used exactly
+           as given, or not at all, so nothing is spent on a husk that lands somewhere else. */
+        if (opts.at) {
+            if (!gameEngine.isValidPlacement(opts.at.x, opts.at.y)) {
+                if (!opts.silent) showNotification("Can't build there.", 'error');
+                return null;
+            }
+            spot = { x: opts.at.x, y: opts.at.y };
+        }
         const startA = Math.random() * Math.PI * 2;
         for (let r = 45; r <= 150 && !spot; r += 25) {
             for (let k = 0; k < 10; k++) {
@@ -9872,10 +10010,10 @@ class Unit {
         // transforms into Ainz (Overlord) mid-match gets it too.
         if (this.mana == null) this.mana = this.manaMax();
 
-        // [MANA] Points: it refills only once he has been quiet for three seconds.
-        if ((this.timeSinceLastAttack || 0) >= AINZ.manaIdle) {
-            this.gainMana(this.manaMax() * AINZ.manaRegen * dt);
-        }
+        // [MANA] Points: a slow refill at all times, and the full rate once he has been quiet
+        // for three seconds (Dec 13: the quiet-only rule almost never fired mid-fight).
+        const quiet = (this.timeSinceLastAttack || 0) >= AINZ.manaIdle;
+        this.gainMana(this.manaMax() * (quiet ? AINZ.manaRegen : AINZ.manaRegenAlways) * dt);
 
         /* Preparation Boosting: the bar pours away and every hundred points comes back as
            Damage. The stacks share one clock, which each new one resets. */
@@ -10044,6 +10182,81 @@ class Unit {
         }
         gameEngine.visualEffects.push(new DamageNumber(target.x, target.y - 46, "NOTHING", "#95a5a6"));
         showNotification("It already has everything. It gets nothing.", 'error');
+    }
+
+    /* ================= "TRICK OR TREAT!" (Pumpkin Totem, Dec 13) =================
+       Every two minutes a unit carrying it walks over to a random unit in its Range that also
+       has it, gets Tricked or Treated (a coin flip) for 90 seconds, and walks back to its spot.
+       Both of them go on the two minute cooldown, so nobody gets visited twice in a row. */
+    canTrickOrTreat() {
+        if (!this.active || this.isStunned || this.db.noAttack || this.db.isSummonOnly) return false;
+        if (!this.passives.some(p => p.type === TRICK_OR_TREAT_PASSIVE.type)) return false;
+        if (getUnitTags(this).includes('Horse Rider')) return false;   // riders stay on their circuit
+        const st = this.getStats(true);
+        return st.dmg > 0 && st.spa <= 30;
+    }
+
+    updateTrickOrTreat(dt) {
+        if (!gameEngine || !this.passives.some(p => p.type === TRICK_OR_TREAT_PASSIVE.type)) return;
+        const X = CHRISTMAS_EXTRAS;
+        if (this.totCd == null) this.totCd = X.trickFirstDelay;
+        if (this.totCd > 0) this.totCd -= dt;
+
+        if (this.totWalk) {
+            const w = this.totWalk;
+            if (w.phase === 'go' && !(w.target && w.target.active)) w.phase = 'back';
+            const goal = w.phase === 'go' ? w.target : w.home;
+            const dx = goal.x - this.x, dy = goal.y - this.y, d = Math.hypot(dx, dy);
+            const stop = w.phase === 'go' ? 26 : 0;   // stand next to the host, not on top of it
+            const step = X.trickWalkSpeed * dt;
+            if (d - stop <= step) {
+                if (w.phase === 'go') {
+                    if (d > stop) { this.x += (dx / d) * (d - stop); this.y += (dy / d) * (d - stop); }
+                    this.resolveTrickOrTreat(w.target);
+                    w.phase = 'back';
+                } else {
+                    this.x = w.home.x; this.y = w.home.y;
+                    this.totWalk = null;
+                }
+            } else {
+                this.x += (dx / d) * step; this.y += (dy / d) * step;
+            }
+            return;
+        }
+
+        if (this.totCd > 0 || !this.canTrickOrTreat()) return;
+        const rng = this.getStats(true).rng;
+        const hosts = gameEngine.units.filter(u => u.id !== this.id && !u.totWalk && u.canTrickOrTreat() &&
+            Math.hypot(u.x - this.x, u.y - this.y) <= rng);
+        if (!hosts.length) return;
+        const host = hosts[Math.floor(Math.random() * hosts.length)];
+        this.totCd = X.trickCooldown;
+        host.totCd = Math.max(host.totCd || 0, X.trickCooldown);
+        this.totWalk = { phase: 'go', target: host, home: { x: this.x, y: this.y } };
+        gameEngine.visualEffects.push(new DamageNumber(this.x, this.y - 44, "TRICK OR TREAT!", "#e67e22"));
+    }
+
+    /* The visit itself. `host` is the unit walked up to. Every share is 20% of the GIVER's stat,
+       turned into a fraction of the receiver's own so the timed buffs can carry it (capped at
+       +100% so a tiny unit can't be handed ten times its size).
+         [Trick]: the host takes 20% of the visitor's Damage and Range, and hands it 20% of its SPA.
+         [Treat]: the host gives 20% of its Damage and Range, and takes 20% of the visitor's SPA. */
+    resolveTrickOrTreat(host) {
+        if (!host || !host.active) return;
+        const X = CHRISTMAS_EXTRAS, k = X.trickShare, T = X.trickDuration;
+        const me = this.getStats(true), them = host.getStats(true);
+        const share = (giverStat, takerStat) => takerStat > 0 ? Math.min(1, k * giverStat / takerStat) : 0;
+        const trick = Math.random() < 0.5;
+        if (trick) {
+            this.addTimedBuff('dmg', -k, T, host);  host.addTimedBuff('dmg', share(me.dmg, them.dmg), T, this);
+            this.addTimedBuff('rng', -k, T, host);  host.addTimedBuff('rng', share(me.rng, them.rng), T, this);
+            host.addTimedBuff('spa', -k, T, this);  this.addTimedBuff('spa', share(them.spa, me.spa), T, host);
+        } else {
+            host.addTimedBuff('dmg', -k, T, this);  this.addTimedBuff('dmg', share(them.dmg, me.dmg), T, host);
+            host.addTimedBuff('rng', -k, T, this);  this.addTimedBuff('rng', share(them.rng, me.rng), T, host);
+            this.addTimedBuff('spa', -k, T, host);  host.addTimedBuff('spa', share(me.spa, them.spa), T, this);
+        }
+        gameEngine.visualEffects.push(new DamageNumber(host.x, host.y - 46, trick ? "[TRICK]" : "[TREAT]", trick ? "#8e44ad" : "#e67e22"));
     }
 
     /* ================= KUROURUSHI =================
@@ -12123,6 +12336,11 @@ class Unit {
                 }
             });
         }
+        // Candy Bag totem (Dec 13): +25% Damage per bag owned (up to 4), in the Christmas Mansion only.
+        if (!ignoreExternal && gameEngine && gameEngine.mapKey === 'Haunted_Manor' && (player.enabledTotems || []).includes('candy_bag')) {
+            const bags = Math.min(CHRISTMAS_EXTRAS.candyBagMax, (player.items && player.items.candy_bag) || 0);
+            dmg *= 1 + CHRISTMAS_EXTRAS.candyBagDmg * bags;
+        }
         
         if (this.hasEquip(126)) { 
             dmg *= spa; 
@@ -12238,6 +12456,12 @@ class Unit {
 
         /* ---------- HORSE RIDER (moving towers) ---------- */
         if (getUnitTags(this).includes('Horse Rider')) {
+            /* Jack O' Lantern, Horseman! (Dec 13): a born rider goes 1.25x faster; a unit that only
+               rides because of it starts from the base Horse Speed. */
+            if (this.hasEquip(135)) {
+                if (((this.db && this.db.tags) || []).includes('Horse Rider')) horseSpeed *= CHRISTMAS_EXTRAS.lanternHorse;
+                else if (!horseSpeed) horseSpeed = HORSE_BASE_SPEED;
+            }
             // "Hey Ya!" reroll, "Unbeatable Luck" surge and any other multipliers ride on top.
             horseSpeed *= (this.heyYaMult != null ? this.heyYaMult : 1);
             horseSpeed *= (this.horseSpeedMult || 1);
@@ -13212,7 +13436,7 @@ class Unit {
         this.hyperTraits().forEach(t => { if (t.money) mult *= t.money; });
         // Unfathomable climbs forever, Unretractable decays; both measured from when it was placed.
         const elapsed = Math.max(0, wave - placedWave);
-        if (this.hasHyperEffect('hyper_unfathomable')) mult *= (1 + 0.025 * elapsed);
+        if (this.hasHyperEffect('hyper_unfathomable')) mult *= (1 + Math.min(UNFATHOMABLE_MAX_BONUS, 0.025 * elapsed));
         if (this.hasHyperEffect('hyper_unretractable')) mult *= Math.max(0.05, 1 - 0.04 * elapsed);
         // Joestar: +25% per ally in range sharing at least one tag.
         if (this.hasHyperEffect('hyper_joestar') && gameEngine) {
@@ -13388,6 +13612,7 @@ class Unit {
         this.tickWander(dt);
         if (this.sonidoCD > 0) this.sonidoCD -= dt;
         if (this.nullifyCd > 0) this.nullifyCd -= dt;
+        if (this.bagTrickCd > 0) this.bagTrickCd -= dt;
         if (this.revengeTimer > 0) {
             this.revengeTimer -= dt;
             if (this.revengeTimer <= 0) this.revengeStacks = 0;
@@ -13400,6 +13625,7 @@ class Unit {
         this.updateChrollo(dt);
         this.updateKuro(dt);
         this.updateAinz(dt, enemies);
+        this.updateTrickOrTreat(dt);
         this.updateMai(dt, enemies);
         this.updateClash(dt, enemies);
         this.updateWonderOfU(dt);
@@ -13625,6 +13851,21 @@ class Unit {
                     this.revengeStacks = (this.revengeStacks || 0) + this.stunTimer;
                     this.revengeTimer = AINZ.revengeDuration;
                     gameEngine.visualEffects.push(new DamageNumber(this.x, this.y - 48, "REVENGE +" + Math.round(this.revengeStacks * AINZ.revengePerSecond * 100) + "%", "#f1c40f"));
+                }
+            }
+
+            /* Trick or Treat Bag, TRICK! (Dec 13): the stun goes to another ally in Range. With
+               nobody there it lands, and the cooldown is not spent. */
+            if (this.isStunned && this.hasEquip(136) && !this.selfStun && !(this.bagTrickCd > 0)) {
+                const rngB = this.getStats(true).rng;
+                const ally = gameEngine.units.find(u => u.active && u.id !== this.id &&
+                    Math.hypot(u.x - this.x, u.y - this.y) <= rngB);
+                if (ally) {
+                    ally.isStunned = true;
+                    ally.stunTimer = Math.max(ally.stunTimer || 0, this.stunTimer);
+                    this.isStunned = false; this.stunTimer = 0;
+                    this.bagTrickCd = CHRISTMAS_EXTRAS.bagStunCooldown;
+                    gameEngine.visualEffects.push(new DamageNumber(this.x, this.y - 48, "TRICK!", "#e67e22"));
                 }
             }
 
@@ -14756,7 +14997,7 @@ class Unit {
         // Dabura VS Mahoraga (Clash), Brawl Between Divine Beings: permanent +2.5% Dmg per enemy
         // killed by this unit while afflicted with Divine Bleed.
         if (this.db.name === "Dabura VS Mahoraga (Clash)" && enemy.statuses.some(s => s.type === 'divine_bleed')) {
-            this.divineBleedKillStacks = (this.divineBleedKillStacks || 0) + 1;
+            this.divineBleedKillStacks = Math.min(DIVINE_BRAWL_MAX_STACKS, (this.divineBleedKillStacks || 0) + 1);
         }
 
         // Megumi (Culling), Max Elephant: on kill, Slow all enemies in range
@@ -14784,7 +15025,7 @@ class Unit {
         if (this.hasPetPassive('goat_shooter')) {
             const dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
             if (dist > this.getStats().rng / 2) {
-                this.curryGoatStacks = (this.curryGoatStacks || 0) + 1;
+                this.curryGoatStacks = Math.min(CURRY_GOAT_MAX_STACKS, (this.curryGoatStacks || 0) + 1);
                 gameEngine.visualEffects.push(new DamageNumber(this.x, this.y - 40, `GOAT x${this.curryGoatStacks}`, "#f1c40f"));
             } else if (this.curryGoatStacks > 0) {
                 this.curryGoatStacks = 0;
@@ -15228,6 +15469,28 @@ class Unit {
         if (gameEngine && gameEngine.selectedUnit === this) gameEngine.showUnitControl(this);
         return true;
     }
+
+    /* COPYING A PASSIVE (Dec 13, groundwork, nothing calls it yet). Takes one passive by name from
+       a unit's DB entry (`fromDbId`, so a shared name brings the right version) and lists it under
+       Obtained Passives. Only names on COPYABLE_PASSIVES are allowed unless `force` is set.
+       `replace` (the default) drops whatever this unit copied before, for copiers that only ever
+       hold one thing at a time. */
+    copyPassive(name, fromDbId, opts = {}) {
+        if (!opts.force && !isPassiveCopyable(name)) return false;
+        const src = UNITS_DB.find(d => d.id === fromDbId);
+        const def = src && (src.passives || []).find(p => p.type === name);
+        if (!def) return false;
+        if (opts.replace !== false) this.clearCopiedPassives();
+        const ok = this.grantPassive(def, { from: 'Copied from ' + src.name, notify: opts.notify, color: opts.color || '#9b59b6' });
+        if (ok) this.passives[this.passives.length - 1].copied = true;
+        return ok;
+    }
+    clearCopiedPassives() {
+        const had = this.passives.length;
+        this.passives = this.passives.filter(p => !p.copied);
+        if (had !== this.passives.length && gameEngine && gameEngine.selectedUnit === this) gameEngine.showUnitControl(this);
+    }
+    copiedPassives() { return this.passives.filter(p => p.copied); }
 
     syncPathPassives() {
         if (!isMultiPath(this.db) || !this.db.passives) return;

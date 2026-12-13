@@ -208,9 +208,23 @@ function openMachineMenu(unit) {
             desc: "<b style=\"color:" + (afford ? "#f1c40f" : "#e74c3c") + "\">" + bits.join(" • ") + "</b><br>" + entry.blurb,
             callback: () => {
                 if ((unit.machines || 0) < entry.cost) return showNotification("Not enough [MACHINES]. Fill the [Reconstruction] bar.", 'error');
-                if (!unit.spawnMachine(entry.dbId)) return;   // nowhere to build it, nothing spent
-                unit.machines -= entry.cost;
-                showNotification(db.name + " built. " + unit.machines + " [MACHINES] left.", 'success');
+                if (!gameEngine) return;
+                /* Dec 13: you pick where it goes, anywhere free inside Ultron's Range. A miss
+                   keeps the pick open, and nothing is spent until it is built. */
+                const pick = (x, y) => {
+                    if (!unit.active) return;
+                    if ((unit.machines || 0) < entry.cost) return showNotification("Not enough [MACHINES]. Fill the [Reconstruction] bar.", 'error');
+                    if (Math.hypot(x - unit.x, y - unit.y) > unit.getStats(true).rng) {
+                        showNotification("It has to go inside Ultron's Range.", 'error');
+                        gameEngine.placementCallback = pick;
+                        return;
+                    }
+                    if (!unit.spawnMachine(entry.dbId, { at: { x, y } })) { gameEngine.placementCallback = pick; return; }
+                    unit.machines -= entry.cost;
+                    showNotification(db.name + " built. " + unit.machines + " [MACHINES] left.", 'success');
+                };
+                showNotification("Pick where the " + db.name + " goes, inside Ultron's Range...", 'info');
+                gameEngine.placementCallback = pick;
             }
         };
     }).filter(Boolean);
@@ -1248,11 +1262,11 @@ function generateEquipSummonResult(banner) {
 
     let pool = [];
     if (rarity === "Mythic") {
-        pool = banner.mythicPool.map(id => EQUIPMENT_DB.find(e => e.id === id)).filter(e => e && !e.isStageDrop);
+        pool = banner.mythicPool.map(id => EQUIPMENT_DB.find(e => e.id === id)).filter(e => e && !e.isStageDrop && !e.isEventGear);
     } else if (rarity === "Legendary") {
-        pool = banner.legendaryPool.map(id => EQUIPMENT_DB.find(e => e.id === id)).filter(e => e && !e.isStageDrop);
+        pool = banner.legendaryPool.map(id => EQUIPMENT_DB.find(e => e.id === id)).filter(e => e && !e.isStageDrop && !e.isEventGear);
     } else {
-        pool = EQUIPMENT_DB.filter(e => e.rarity === rarity && !e.isStageDrop);
+        pool = EQUIPMENT_DB.filter(e => e.rarity === rarity && !e.isStageDrop && !e.isEventGear);
     }
 
     if (pool.length === 0) pool = EQUIPMENT_DB.filter(e => e.rarity === "Rare" && !e.isStageDrop);
@@ -4035,6 +4049,10 @@ const CHANGELOG = [
         sections: [
             { name: "Christmas Event", cls: "sec-green", icon: "🎄", items: [
                 "🎭 LIMITED EVENT SKINS in the Christmas Shop, 20,000 Candy Canes each: Bandana (Kenjaku (Games)), La Cucaracha (every Kurourushi form), Potential Man (every Megumi form) and Sukuna Blob (Sukuna (Heian)).",
+                "🎃 BOOSTERS in the Christmas Shop. The PUMPKIN TOTEM (30,000 Candy Canes): while it's enabled, every 'Christmas Event' unit gets the \"Trick or Treat!\" passive. Every 2 minutes it walks over to another unit in its Range that has it, gets a [Trick] or a [Treat] for 90 seconds (20% of Damage, SPA and Range changes hands), and walks back. The CANDY BAG (5,000 Candy Canes, one per restock, 4 in total): while it's enabled, every unit hits +25% harder in the Christmas Mansion for each bag you own.",
+                "🎃 EVENT EQUIPMENT in the Christmas Shop's Others section. JACK O' LANTERN (Celestial, 40,000): attacks Burn, Burns last twice as long, hitting a Burning enemy Detonates the Burn for 2x, and the wearer becomes a Horse Rider (a born rider gets 1.25x Horse Speed instead). TRICK OR TREAT BAG (Mythic, 25,000): the wearer gets the 'Christmas Event' tag, and a Stun on it is passed to an ally in Range (2 minute cooldown). COSTUME (Legendary, 10,000): the wearer gets the 'Christmas Event' tag.",
+                "👻 NEW PET: ZERO (Mythic), from Christmas Capsules. Leading The Way: hidden enemies within half its unit's Range can be targeted. Candy Frenzy: +20% Candy Cane gain while it's placed. Once you own Zero, the capsule's pet share goes back to the unit roll.",
+                "🍀 NEW POTIONS in the Christmas Shop. LUCKY DROP POTION (2,000): your next 5 completed stages have 25% higher drop odds and +25% currency rewards. ULTRA LUCKY POTION (6,000): 3x luck on summons and traits for an hour, plus 35% higher drop odds and +30% currency (Candy Canes from Mansion waves too) for that hour. Both stack with the other luck potions.",
                 "🎃 This update is the Halloween update and the Christmas update fused into one. The Halloween update ran so late it was almost Christmas, so the whole event got dressed for the holidays instead.",
                 "❄️ Everything is dressed for Christmas: red and green colours, a candy cane wordmark, snow falling over the lobby and a snowy Christmas Mansion.",
                 "The Summer Sun event has ended. Summer Portals and Capsules can't be earned from the event any more, but any you still have work exactly as before, and Portals still open onto Summer Beach.",
@@ -4074,6 +4092,7 @@ const CHANGELOG = [
                 "Two new Inventory tabs. CURRENCY lists every currency you're holding, Gems, Reroll Shards, each rarity of Spirit Shards and event currencies like Candy Canes, with what it's for and where to get more. EVOLUTION holds the items units evolve with, and each one lists exactly which evolution it's for.",
                 "Kars (Perfect Lifeform)'s 'Life over Living' counter is now a bar on his unit panel, showing how many Bleeding hits are left and which form they unlock next. It was completely hidden before.",
                 "Evolutions that cost an item now show the item's name in the cost, not its internal id.",
+                "Ultron (Unyeilding)'s summons now wait for you to choose where they go. Pick one from the Machine menu, then click anywhere free inside his Range. Nothing is spent until it's built.",
                 "The lobby now scrolls when it's too tall for the window, instead of cutting off its top and bottom.",
                 "🎮 HANDHELD SUPPORT: the game now plays on touch screens and with a controller (made for the AYN Thor, works on phones, tablets and gamepads too).",
                 "Touch: drag big maps to look around, drag windows by their title bar, and the unit popup shrinks to fit small screens. Matches get on-screen Pause and Phone buttons, and the Coconut, Subway and Timing minigames get touch buttons.",
@@ -4081,10 +4100,12 @@ const CHANGELOG = [
                 "📲 PLAY ANYWHERE: Anime Ascenders now has its own website at cullen-h.github.io/AnimeAscenders. Open it once, choose Add to Home screen and it installs like an app. It saves every image for offline play the first time it's opened on Wi-Fi. Move your progress over with the save code in Settings.",
                 "💾 SAVE SAFETY: having the game open in two places at once (the app and a browser tab, or a copy left in the background) could make the older copy save over your progress, which looked like a wiped save. The game now checks before every save and loads the newest save instead of overwriting it. It also asks your device to keep its data, keeps a backup copy it offers back if your save ever goes missing, and warns you if a save fails.",
                 "🎮 HANDHELD CONTROLS, ROUND 2: things a mouse did that a touch screen or controller couldn't. Hold the Upgrade button (or hold Y) to turn auto-upgrade on or off. Double-tap a unit card (or press A on it twice) to lock it. Upgrade every unit at once with the new ⇈ button in matches, or RT on a controller. On the Tier List, tap a unit once to read why it's in that tier and tap again to open its page (with a controller, just point the cursor at it).",
-                "📐 SMALL SCREEN FIXES: in the Team menu, picking a unit no longer squeezes the five slots off the edges of the screen. When there isn't room, the unit's details move above the slots instead. In the Play menu, START no longer gets pushed off the bottom corner, and the difficulty box has room to show its number."
+                "📐 SMALL SCREEN FIXES: in the Team menu, picking a unit no longer squeezes the five slots off the edges of the screen. When there isn't room, the unit's details move above the slots instead. In the Play menu, START no longer gets pushed off the bottom corner, and the difficulty box has room to show its number.",
+                "Evolving a unit that's in your team no longer takes it out. The evolved unit stays in the same slot, keeps that slot's equipment and pet, and replaces the old unit in your saved team presets too."
             ]},
 
             { name: "New Mechanics", cls: "sec-purple", icon: "✨", items: [
+                "Behind the scenes: a PASSIVE INDEX of every passive in the game, plus a way for a unit to copy a single passive from another. Nothing uses it yet. It's groundwork for future evolutions and reworks, and Yuta's and Chrollo's own copying hasn't changed.",
                 "Fusion is no longer limited to two units. Any number of units can now be fused at once, and the result inherits every one of their loadouts. The existing two-unit Clash fusions are unchanged.",
                 "🥷 THE NINJA MONKEY, a Celestial from the code BTD6. It THROWS things instead of hitting an area: every shot is a real object that flies across the map, damages each enemy it passes through, and disappears once it has pierced enough of them. It upgrades along three paths under Bloons crosspath rules, master ONE to Tier 5 and take up to 2 in ONE other, and every single upgrade unlocks a passive. On its own it's weak for a Celestial; the upgrades are the point.",
                 "SHURIKEN path: more shurikens per throw (1, then 2, 5, and finally 16 fanned out in every direction) and far more pierce. SABOTAGE path: Confuse, Reveal, a permanent Shadow Clone you can upgrade and sell, and a map-wide slow that upgrades into Grand Sabotage. BOMB path: shots that steer to their targets, caltrops dropped on the track, stuns, and bombs stuck to the toughest enemy that go off two seconds later.",
@@ -4156,7 +4177,17 @@ const CHANGELOG = [
                 "Ichigo (Hero)'s The Mask now stops at +300% Damage (30 stacks). It had no cap, so on a long boss fight he grew forever.",
                 "[Black Flash!]'s chance still climbs +5% with every Black Flash, but now stops at 40%. It used to keep climbing until every attack was a Black Flash.",
                 "The Steel Ball Run and Pillar Men upgrade paths gave 71x to 80x Damage at max, far past the standard path's new 50x. Their last upgrade is now +180% Damage (was +300%), or +215% (was +350%) on the forms that had the bigger one, for about 50x and 56x. Johnny (Act 4) is an Ascender and keeps his.",
-                "To make up for it, the Steel Ball Run units that fell behind have higher base Damage: Diego 105 → 169, Diego (Timelines) 320 → 640, Gyro 180 → 360, Gyro (Ball Breaker) 480 → 814, Johnny (Act 1) 150 → 300, Johnny (Act 2) 300 → 600, Johnny (Act 3) 420 → 700, Funny (D4C) 180 → 360, Funny (D4C:LT) 460 → 920."
+                "To make up for it, the Steel Ball Run units that fell behind have higher base Damage: Diego 105 → 169, Diego (Timelines) 320 → 640, Gyro 180 → 360, Gyro (Ball Breaker) 480 → 814, Johnny (Act 1) 150 → 300, Johnny (Act 2) 300 → 600, Johnny (Act 3) 420 → 700, Funny (D4C) 180 → 360, Funny (D4C:LT) 460 → 920.",
+                "Kurourushi grows much faster. CONSUME is ready every 30s instead of 60s, Infestation HATCHES at 5 stacks instead of 10, and [Insect Boons] fills +10% of the [SWARMING] bar per hatch instead of +2.5%. [GROWTH] used to take half an hour to get anywhere.",
+                "Ainz (Overlord)'s [MANA] now always refills at 1.5% of its maximum a second, and still at 5% after three seconds without attacking. Fully upgraded he attacks about every 3 seconds, so the old rule almost never let him make mana mid-fight.",
+                "EMPEROR (Celestial Hyper Trait)'s Unbroken Streak now stops at 10 stacks (+100% Crit Chance, +100% Crit Damage). On a unit that always crits, like Pocoloco, the streak never broke and Crit Damage grew every hit for the whole match.",
+                "Yoruichi (Cat)'s Black Cat Luck now pays 20% of her Damage per wave (was 50%). Fully upgraded she was earning about $3,400 a wave, nearly double Mr. Krabs, while still fighting.",
+                "Fuzzy Dice's Jackpot now banks +1x for every 6 rolled (was +6x). It averaged about 8x farm money; it now averages about 4x.",
+                "Dabura VS Mahoraga (Clash)'s Brawl Between Divine Beings now stops at 40 kills (+100% Damage). It had no cap.",
+                "Mini Curry's Greatest Shooter Of All Time now stops at 20 stacks (+200% Damage). Long-range units almost never killed in the near half, so it never reset.",
+                "Killua (Godspeed) 99 → 75 and Yoruichi (Shunkō) 148 → 115 base Damage. Both were still far ahead of the other Mythics after the last pass.",
+                "🎄 Christmas Mansion cards: Fragile now gives +15% Candy Canes (was +35%), since a team that never sells lost nothing for it, and Unfocused gives +10% (was +20%, more than Weaken for a far smaller penalty).",
+                "UNFATHOMABLE (Legendary Hyper Trait)'s Compounding Interest now stops at +100% (40 waves). In the endless Christmas Mansion it reached 8x by wave 200.",
             ]},
 
             { name: "Fixes", cls: "sec-red", icon: "🛠️", items: [
@@ -9182,10 +9213,16 @@ function renderCapsuleInfo() {
 /* Christmas Capsule unit odds (balance pass, Dec 9). While the pet pool is empty, the pet share
    goes to the unit roll instead of Candy Canes. The unit itself is picked by rarity first
    (HALLOWEEN_CAPSULE.unitRarityWeights), then evenly inside that rarity. */
+// Is there still a Christmas pet in the pool you don't own? Once you have them all, the pet
+// share goes back to the unit roll, the same as before any pet existed (Dec 13, Zero).
+function halloweenCapsulePetOpen() {
+    const H = HALLOWEEN_CAPSULE;
+    return H.pet.pool.some(p => !(player.petInventory || []).includes(p));
+}
 function halloweenCapsuleUnitChance() {
     const H = HALLOWEEN_CAPSULE;
     if (!H.unit.pool.length) return 0;
-    return H.unit.chance + (H.pet.pool.length ? 0 : H.pet.chance);
+    return H.unit.chance + (halloweenCapsulePetOpen() ? 0 : H.pet.chance);
 }
 function halloweenCapsuleRarityGroups() {
     const H = HALLOWEEN_CAPSULE, w = H.unitRarityWeights || {};
@@ -9216,7 +9253,7 @@ function halloweenCapsuleUnitOdds(id) {
 // so its share is shown folded into the Candy Canes line until there's something in it.
 function renderHalloweenCapsuleInfo() {
     const H = HALLOWEEN_CAPSULE;
-    const petPct = H.pet.pool.length ? H.pet.chance : 0, unitPct = halloweenCapsuleUnitChance();
+    const petPct = halloweenCapsulePetOpen() ? H.pet.chance : 0, unitPct = halloweenCapsuleUnitChance();
     const odds = [
         { label: `🍬 ${H.candy.min}-${H.candy.max} Candy Canes (bigger amounts are rarer)`, pct: 1 - petPct - unitPct, color: '#e74c3c' },
         { label: '🐾 Random Christmas Pet', pct: petPct, color: '#16a085' },
@@ -9227,7 +9264,7 @@ function renderHalloweenCapsuleInfo() {
         <div style="text-align:left; background:var(--bg-inset); border:1px solid #e74c3c; border-radius:10px; padding:12px; margin:10px 0;">
             <div style="font-weight:800; color:#e74c3c; margin-bottom:6px;">🎄 Reward Chances</div>
             ${odds.map(o => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:2px 0; color:${o.color}; ${o.pct ? '' : 'opacity:.45;'}"><span>${o.label}</span><span>${o.pct ? (o.fine ? (o.pct * 100).toFixed(1) : Math.round(o.pct * 100)) + '%' : 'coming soon'}</span></div>`).join('')}
-            <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">A pet you already own is swapped for Candy Canes. Until the event pets are out, their share goes to the unit roll.</div>
+            <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">Once you own every Christmas pet, their share goes to the unit roll.</div>
         </div>`;
 }
 
@@ -9278,6 +9315,19 @@ function useItem(id) {
     player.items[id]--;
     
     const potionId = id.replace('_potion', '');
+    /* LUCKY DROP POTION (Dec 13) counts stages, not time. Its entry never expires on the clock
+       (endTime far in the future); winGame() spends one stage per win and removes it at zero.
+       Drinking another while one is running adds 5 more stages rather than a second bonus. */
+    if (item.stages) {
+        const running = player.activePotions.find(p => p.id === potionId);
+        if (running) running.stagesLeft = (running.stagesLeft || 0) + item.stages;
+        else player.activePotions.push({ id: potionId, stagesLeft: item.stages, endTime: Number.MAX_SAFE_INTEGER });
+        const left = player.activePotions.find(p => p.id === potionId).stagesLeft;
+        showNotification(`${item.name} used! Active for your next ${left} completed stages.`, 'success');
+        saveGame();
+        renderInventoryScreen();
+        return;
+    }
     player.activePotions.push({
         id: potionId,
         endTime: Date.now() + (item.duration * 1000)
@@ -9538,14 +9588,14 @@ function openCapsule(count = 1, itemId = 'capsule') {
         }
         const roll = Math.random();
         if (roll < 0.05) {
-            const petPool = PETS_DB.filter(p => p.rarity !== 'Secret' && !player.petInventory.includes(p.id));
+            const petPool = PETS_DB.filter(p => p.rarity !== 'Secret' && !p.eventOnly && !player.petInventory.includes(p.id));
             if (petPool.length > 0) {
                 const picked = petPool[Math.floor(Math.random() * petPool.length)];
                 player.petInventory.push(picked.id);
                 petsGot.push({ icon: picked.icon, name: picked.name, color: RARITY_COLORS[picked.rarity] || '#fff' });
             } else { shards.Legendary += 2; }
         } else if (roll < 0.08) {
-            const pool = EQUIPMENT_DB.filter(e => e.rarity !== 'Celestial' && e.rarity !== 'Mythic');
+            const pool = EQUIPMENT_DB.filter(e => e.rarity !== 'Celestial' && e.rarity !== 'Mythic' && !e.isEventGear);
             if (pool.length > 0) {
                 const picked = pool[Math.floor(Math.random() * pool.length)];
                 if (!player.equipmentInventory.includes(picked.id)) { player.equipmentInventory.push(picked.id); equipsGot.push({ icon: picked.icon, name: picked.name }); }
@@ -9623,7 +9673,7 @@ function openHalloweenCapsules(count = 1) {
             const db = UNITS_DB.find(u => u.id === dbId);
             player.inventory.push(generateUnit(dbId));
             rows.push({ label: `⭐ ${db ? db.name : 'Christmas Unit'} (Unit!)`, color: RARITY_COLORS[db && db.rarity] || '#a855f7' });
-        } else if (roll < H.unit.chance + H.pet.chance && H.pet.pool.length) {
+        } else if (roll < H.unit.chance + H.pet.chance && halloweenCapsulePetOpen()) {
             const unowned = H.pet.pool.filter(p => !player.petInventory.includes(p));
             if (!unowned.length) { candy += rollCandy(); continue; }
             const pet = PETS_DB.find(p => p.id === unowned[Math.floor(Math.random() * unowned.length)]);
@@ -10267,6 +10317,8 @@ function getActiveLuckMultiplier(type) { // type is 'banner' or 'trait'
 
     if (hasNormal) multiplier *= 2.0;
     if (hasSuper) multiplier *= 2.5;
+    // Ultra Lucky Potion (Dec 13): 3x on both, stacking with the rest.
+    if (player.activePotions.some(p => p.id === 'ultra_lucky')) multiplier *= CHRISTMAS_EXTRAS.ultraLucky.luck;
     
     if(multiplier > 1.0) saveGame(); // Save if potions were cleaned
 
@@ -10316,7 +10368,10 @@ function performEvolution(targetName, cost) {
     // ------------------------------------
 
     player.inventory = player.inventory.filter(u => u.uid !== selectedUpgradeUnit.uid);
-    player.team = player.team.map(uid => (uid === selectedUpgradeUnit.uid ? null : uid));
+    // The evolved unit takes the old one's place: same team slot (its equipment, pet and skin
+    // stay with the slot) and the same spot in any saved team presets.
+    player.team = player.team.map(uid => (uid === selectedUpgradeUnit.uid ? newUnit.uid : uid));
+    (player.teamPresets || []).forEach(p => { if (p && Array.isArray(p.team)) p.team = p.team.map(uid => (uid === selectedUpgradeUnit.uid ? newUnit.uid : uid)); });
     player.inventory.push(newUnit);
     selectedUpgradeUnit = null;
 
@@ -11198,6 +11253,14 @@ function halloweenStockInfo(e) {
     return { name: it.name || e.id, img: it.img, icon: it.icon || '📦' };
 }
 
+/* Ownership caps, on top of the per-restock limit (Dec 13). Equipment is one copy each, and a
+   stock line can set `maxOwned` (the Candy Bag: 4 in total). Returns the button text, or ''. */
+function halloweenStockCapped(e) {
+    if (e.kind === 'equip') return (player.equipmentInventory || []).includes(e.id) ? 'OWNED' : '';
+    if (e.maxOwned && e.kind === 'item') return ((player.items || {})[e.id] || 0) >= e.maxOwned ? 'MAX OWNED' : '';
+    return '';
+}
+
 function renderHalloweenShop() {
     const wrap = document.getElementById('halloween-shop');
     const candy = candyHeld();
@@ -11209,7 +11272,10 @@ function renderHalloweenShop() {
                 const info = halloweenStockInfo(e);
                 const key = `hw_${sec.id}_${e.id || e.kind + (e.rarity || '')}`;
                 const left = shopRemaining(key, e.limit);
-                const btn = left <= 0
+                const capped = halloweenStockCapped(e);
+                const btn = capped
+                    ? `<button class="shop-buy-btn" disabled>${capped}</button>`
+                    : left <= 0
                     ? `<button class="shop-buy-btn" disabled>LIMIT REACHED</button>`
                     : `<button class="shop-buy-btn hw" ${candy >= e.price ? '' : 'disabled'} onclick="buyHalloweenItem(${si},${i})">🍬 ${formatNum(e.price)}</button>`;
                 return shopCardHtml(info.name, info.img, info.icon, `${left}/${e.limit} left this cycle`, btn, left <= 0);
@@ -11231,6 +11297,8 @@ function buyHalloweenItem(sectionIdx, itemIdx) {
     const e = sec && sec.stock[itemIdx];
     if (!e) return;
     const key = `hw_${sec.id}_${e.id || e.kind + (e.rarity || '')}`;
+    const capped = halloweenStockCapped(e);
+    if (capped) return showNotification(capped === 'OWNED' ? "You already own that. You can only hold one." : "You already own as many of those as you can.", 'info');
     if (shopRemaining(key, e.limit) <= 0) return showNotification("Purchase limit reached, resets when the shop restocks.", 'info');
     if (candyHeld() < e.price) return showNotification("Not enough Candy Canes! Survive more waves in the Christmas Mansion.", 'error');
 
