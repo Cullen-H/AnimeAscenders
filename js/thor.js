@@ -13,6 +13,7 @@
    - Double-tap a unit card to lock it (same as a mouse double-click).
    - In a match: on-screen Pause, Phone and Upgrade-all buttons.
    - Phone minigames that need keys get on-screen buttons.
+   - Tier List: tap a unit to read its note, tap again to open it.
 
    CONTROLLER
    - Left stick moves an on-screen cursor. D-pad jumps it to the nearest
@@ -23,6 +24,7 @@
      LB opens the phone, Back/Select opens the unit manager,
      RB starts the next wave, RT upgrades every unit (Shift+T).
    - Press A twice on a unit card to lock it.
+   - Tier List notes show while the cursor is over a unit.
    - Minigames: D-pad steers; X / Y / A hit the three timing lanes.
    ===================================================================== */
 (function () {
@@ -64,8 +66,31 @@
         #thor-mg-pad { display: none; gap: 10px; justify-content: center; margin-top: 10px; user-select: none; -webkit-user-select: none; }
         #thor-mg-pad button { min-width: 70px; height: 58px; font-size: 20px; }
         body.thor-touch #thor-match-btns.on, body.thor-pad #thor-match-btns.on { display: flex; }
-    `;
+        .tl-unit.thor-tip .tl-tip { display: block; }
+        .tl-unit.thor-tip { z-index: 5; }    `;
     document.head.appendChild(css);
+
+    /* --------------------------------------- tier list "why is it here" notes */
+    // On a PC they show on hover. Touch: the first tap shows the note, a second tap opens the
+    // unit's page. Controller: the note shows while the cursor is over the unit (see hover()).
+    let lastTouchAt = 0;
+    document.addEventListener('touchstart', () => { lastTouchAt = Date.now(); }, { capture: true, passive: true });
+    function showTip(unit) {
+        document.querySelectorAll('.tl-unit.thor-tip').forEach(u => { if (u !== unit) u.classList.remove('thor-tip'); });
+        if (!unit || unit.classList.contains('thor-tip')) return;
+        unit.classList.add('thor-tip');
+        // Small screens: if the note is cut off at the bottom of the list, scroll it into view.
+        const tip = unit.querySelector('.tl-tip');
+        if (tip) tip.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    }
+    document.addEventListener('click', e => {
+        if (Date.now() - lastTouchAt > 1000) return; // not a touch
+        const unit = e.target.closest && e.target.closest('.tl-unit');
+        if (!unit) { showTip(null); return; }
+        if (unit.classList.contains('thor-tip')) return; // second tap: open it
+        e.preventDefault(); e.stopImmediatePropagation();
+        showTip(unit);
+    }, true);
 
     /* ============================================================== TOUCH */
     let touchDrag = null;
@@ -255,6 +280,7 @@
         if (el === cur.el) return;
         if (cur.el) { mouse('mouseout', cur.el, cur.x, cur.y, { relatedTarget: el }); cur.el.classList && cur.el.classList.remove('thor-hover'); }
         cur.el = el;
+        showTip(el && el.closest ? el.closest('.tl-unit') : null);
         if (el) mouse('mouseover', el, cur.x, cur.y);
     }
     function moveTo(x, y) {
