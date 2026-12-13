@@ -5806,3 +5806,30 @@ header .brand-word {
 }
 @media (prefers-reduced-motion: reduce) { #screen-lobby::after { animation: none; } }
 .lobby-hero .btn-primary, .ev-hero .btn-primary { background: linear-gradient(#ff6b6b, #c0392b); color: #fff; box-shadow: 0 4px 0 #7b1f17; }
+
+/* Small screens (handhelds, narrow windows). Team menu: when the unit preview opens and there
+   isn't room for it beside the five slots, the preview moves above them instead of squeezing
+   them, and the slots shrink a little rather than running off both edges. */
+#screen-team { flex-wrap: wrap; }
+#team-main-panel { flex: 1 1 620px !important; }
+#team-slots-container > div:nth-child(2) { flex-wrap: wrap; }
+.unit-slot.team-slot { flex: 1 1 112px; min-width: 112px; max-width: 150px; }
+#screen-team { container-type: inline-size; }
+@container (max-width: 1040px) {
+    /* Stacked: the preview no longer sticks (it would float over the slots) and spans the row. */
+    #team-preview-panel { position: static !important; max-height: none !important; width: 100% !important; max-width: 620px; }
+}
+
+/* Play menu: the rewards strip may shrink, so START stays inside the panel instead of being
+   pushed off the right edge; on short screens the right side scrolls rather than clipping. */
+#screen-level-select > div > div:nth-child(2) { overflow-y: auto; overflow-x: hidden; }
+#screen-level-select > div > div:nth-child(2) > * { flex-shrink: 0; }
+#level-start-btn { flex-shrink: 0; }
+div:has(> #level-rewards-list) { min-width: 0; }
+@media (max-height: 560px) {
+    .ls-preview { min-height: 90px; }
+    div:has(> #level-start-btn) { min-height: 96px !important; }
+}
+/* ...and the difficulty stepper keeps enough room to show its number. */
+.info-box:has(> .ls-stepper) { min-width: 132px !important; }
+#screen-level-select > div > div:nth-child(2) > div:first-child { height: auto !important; min-height: 70px; }

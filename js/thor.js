@@ -8,16 +8,21 @@
    TOUCH
    - Dragging the map (big maps) and dragging windows by their title bar.
    - The unit popup shrinks to fit small screens.
-   - In a match: on-screen Pause and Phone buttons.
+   - Hold the Upgrade button to turn auto-upgrade on or off (a mouse
+     right-clicks it for the same thing).
+   - Double-tap a unit card to lock it (same as a mouse double-click).
+   - In a match: on-screen Pause, Phone and Upgrade-all buttons.
    - Phone minigames that need keys get on-screen buttons.
 
    CONTROLLER
    - Left stick moves an on-screen cursor. D-pad jumps it to the nearest
      button that way. A clicks (hold A and move to drag). B = Esc.
    - Right stick scrolls lists, or moves around a big map.
-   - Y upgrades the selected unit, X sells it, Start pauses,
+   - Y upgrades the selected unit (hold Y: auto-upgrade on/off), X sells it,
+     Start pauses,
      LB opens the phone, Back/Select opens the unit manager,
-     RB starts the next wave.
+     RB starts the next wave, RT upgrades every unit (Shift+T).
+   - Press A twice on a unit card to lock it.
    - Minigames: D-pad steers; X / Y / A hit the three timing lanes.
    ===================================================================== */
 (function () {
@@ -106,6 +111,59 @@
     document.addEventListener('touchcancel', touchEnd, { capture: true, passive: false });
     document.addEventListener('mousemove', e => { if (e.isTrusted && !e.sourceCapabilities?.firesTouchEvents) { document.body.classList.remove('thor-touch'); } }, true);
 
+    /* ------------------------------ hold Upgrade = auto-upgrade (a mouse right-clicks) */
+    // On a PC, right-clicking Upgrade toggles auto-upgrade. A touch screen has no right-click, so
+    // holding the button does it. Android sometimes sends its own "right-click" on a long press too;
+    // whichever comes first counts, and the tap that ends the hold doesn't also buy an upgrade.
+    let hold = null, eatClickUntil = 0;
+    function toggleAuto(btn) {
+        const sel = typeof gameEngine !== 'undefined' && gameEngine && gameEngine.selectedUnit;
+        if (sel && btn && typeof btn.oncontextmenu === 'function') {
+            btn.oncontextmenu(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+            if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) { /* no vibration */ }
+            return true;
+        }
+        return false;
+    }
+    document.addEventListener('touchstart', e => {
+        const btn = e.target.closest && e.target.closest('#unit-upgrade-btn');
+        if (!btn || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        hold = { btn, x: t.clientX, y: t.clientY, done: false };
+        hold.timer = setTimeout(() => { if (hold && !hold.done) { hold.done = true; toggleAuto(btn); eatClickUntil = Date.now() + 1500; } }, 500);
+    }, { capture: true, passive: true });
+    document.addEventListener('touchmove', e => {
+        if (!hold) return;
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - hold.x, t.clientY - hold.y) > 12) { clearTimeout(hold.timer); hold = null; }
+    }, { capture: true, passive: true });
+    const endHold = () => { if (hold) { clearTimeout(hold.timer); hold = null; } };
+    document.addEventListener('touchend', endHold, { capture: true, passive: true });
+    document.addEventListener('touchcancel', endHold, { capture: true, passive: true });
+    document.addEventListener('contextmenu', e => {
+        if (!hold || !e.target.closest || !e.target.closest('#unit-upgrade-btn')) return;
+        if (hold.done) { e.preventDefault(); e.stopImmediatePropagation(); return; } // ours already toggled it
+        hold.done = true; clearTimeout(hold.timer); eatClickUntil = Date.now() + 1500; // Android's own; let it through
+    }, true);
+    document.addEventListener('click', e => {
+        if (Date.now() < eatClickUntil && e.target.closest && e.target.closest('#unit-upgrade-btn')) { e.preventDefault(); e.stopImmediatePropagation(); eatClickUntil = 0; }
+    }, true);
+
+    /* ------------------------------ double-tap = double-click (locking a unit) */
+    // Unit cards lock on a double-click. Some phones never turn a double tap into one, so a
+    // second tap on the same card within 350ms sends it, unless the phone already did.
+    let lastTap = null, nativeDbl = 0;
+    const dblTarget = el => { for (; el && el !== document.body; el = el.parentElement) if (typeof el.ondblclick === 'function') return el; return null; };
+    document.addEventListener('dblclick', e => { if (e.isTrusted) nativeDbl = Date.now(); }, true);
+    document.addEventListener('touchend', e => {
+        if (e.changedTouches.length !== 1) return;
+        const t = e.changedTouches[0], el = dblTarget(e.target), now = Date.now();
+        if (el && lastTap && lastTap.el === el && now - lastTap.t < 350 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 30) {
+            lastTap = null;
+            setTimeout(() => { if (Date.now() - nativeDbl > 400) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY })); }, 60);
+        } else lastTap = el ? { el, t: now, x: t.clientX, y: t.clientY } : null;
+    }, { capture: true, passive: true });
+
     /* ----------------------------------------- the unit popup on small screens */
     function fitPopup() {
         const w = $('unit-control-popup-wrapper');
@@ -129,7 +187,8 @@
         if (!box && gc) {
             box = document.createElement('div');
             box.id = 'thor-match-btns';
-            box.innerHTML = '<button type="button" data-k="pause" title="Pause">❚❚</button><button type="button" data-k="phone" title="Phone">☎</button>';
+            box.innerHTML = '<button type="button" data-k="pause" title="Pause">❚❚</button><button type="button" data-k="phone" title="Phone">☎</button><button type="button" data-k="upall" title="Upgrade all units">⇈</button>';
+            box.querySelector('[data-k=upall]').onclick = () => { if (typeof gameEngine !== 'undefined' && gameEngine && gameEngine.active) gameEngine.upgradeAll(); };
             box.querySelector('[data-k=pause]').onclick = () => { if (typeof gameEngine !== 'undefined' && gameEngine && gameEngine.active) gameEngine.togglePause(); };
             box.querySelector('[data-k=phone]').onclick = () => { if (typeof openPhone === 'function') openPhone(); };
             gc.appendChild(box);
@@ -292,7 +351,13 @@
         if (d.moved < 14 && (el === d.target || d.target.contains(el) || el.contains(d.target))) {
             if (el.tagName === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio')) el.click();
             else if (el.tagName === 'SELECT') adjustUnder(1);
-            else mouse('click', d.target, cur.x, cur.y);
+            else {
+                mouse('click', d.target, cur.x, cur.y);
+                // Two A presses on the same thing = double-click (locks a unit card).
+                const now = performance.now();
+                if (cur.lastA && cur.lastA.target === d.target && now - cur.lastA.t < 400) { mouse('dblclick', d.target, cur.x, cur.y); cur.lastA = null; }
+                else cur.lastA = { target: d.target, t: now };
+            }
         }
     }
 
@@ -369,11 +434,19 @@
         if (hit(1)) goBack();
         // X / Y: sell / upgrade the selected unit, or timing lanes.
         if (hit(2)) tapKey(timing ? 'q' : 'x');
-        if (hit(3)) tapKey(timing ? 'w' : 't');
+        if (timing) { if (hit(3)) tapKey('w'); }
+        else {
+            // Y: tap = upgrade, hold = auto-upgrade on/off.
+            if (hit(3)) cur.yDown = performance.now();
+            if (b[3] && cur.yDown && performance.now() - cur.yDown > 500) { cur.yDown = 0; toggleAuto(document.getElementById('unit-upgrade-btn')); }
+            if (!b[3] && cur.prev[3] && cur.yDown) { cur.yDown = 0; tapKey('t'); }
+        }
         // LB: phone. RB: next wave. Back: unit manager. Start: pause.
         if (hit(4)) { if (phoneOpen()) tapKey('Escape'); else if (typeof openPhone === 'function') openPhone(); }
         if (hit(5) && inMatch() && !phoneOpen()) tapKey(' ');
         if (hit(8) && inMatch()) tapKey('f');
+        // RT: upgrade every unit you can afford (Shift+T on a keyboard).
+        if (hit(7) && inMatch() && !phoneOpen()) tapKey('T', { shiftKey: true });
         if (hit(9)) {
             if (inMatch() && !phoneOpen() && typeof gameEngine !== 'undefined' && gameEngine) gameEngine.togglePause();
             else tapKey('Escape');
