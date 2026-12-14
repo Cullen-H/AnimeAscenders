@@ -254,7 +254,7 @@ const MAPS = {
             6: [{ name: "Gems", rarity: "Rare", min: 600, max: 600, chance: 100 }, { name: "Mythic Shard", rarity: "Mythic", min: 1, max: 1, chance: 5 }, { type: 'unit', id: 181, chance: 18, pity: 10, name: "Stone Pillar" }, { type: 'item', id: 'kars_ultimate_being_skin', chance: 5, pity: 30, name: "Ultimate Being Skin" }]
         },
         infiniteRewards: [
-            { name: "Gems", rarity: "Rare", min: 1, max: 50, chance: 100 },
+            { name: "Gems", rarity: "Rare", min: 60, max: 600, chance: 100 },
             { name: "Spirit Shards", rarity: "Legendary", min: 1, max: 5, chance: 10 }
         ]
     },
@@ -332,7 +332,7 @@ const MAPS = {
             ]
         },
         infiniteRewards: [
-            { name: "Gems", rarity: "Rare", min: 1, max: 50, chance: 100 },
+            { name: "Gems", rarity: "Rare", min: 70, max: 700, chance: 100 },
             { name: "Spirit Shards", rarity: "Mythic", min: 1, max: 3, chance: 5 }
         ]
     },
@@ -359,7 +359,7 @@ const MAPS = {
             ]
         },
         infiniteRewards: [
-            { name: "Gems", rarity: "Rare", min: 1, max: 50, chance: 100 },
+            { name: "Gems", rarity: "Rare", min: 80, max: 800, chance: 100 },
             { name: "Spirit Shards", rarity: "Celestial", min: 1, max: 3, chance: 4 }
         ]
     },
@@ -391,7 +391,7 @@ const MAPS = {
             ]
         },
         infiniteRewards: [
-            { name: "Gems", rarity: "Rare", min: 20, max: 200, chance: 100 },
+            { name: "Gems", rarity: "Rare", min: 90, max: 900, chance: 100 },
             { name: "Spirit Shards", rarity: "Mythic", min: 1, max: 4, chance: 12 }
         ]
     }
@@ -974,6 +974,21 @@ const FUZZY_JACKPOT_BANK = 1;       // Fuzzy Dice, Jackpot: a 6x banks +1x for f
 const DIVINE_BRAWL_MAX_STACKS = 40; // Dabura VS Mahoraga, Brawl Between Divine Beings: at most 40 kills (+100%) (Dec 13)
 const CURRY_GOAT_MAX_STACKS = 20;   // Mini Curry, Greatest Shooter Of All Time: at most 20 stacks (+200%) (Dec 13)
 const UNFATHOMABLE_MAX_BONUS = 1.0; // Unfathomable (Hyper Trait): Compounding Interest stops at +100% (40 waves) (Dec 13)
+const INFINITE_MODE = {
+    // Card picks every 10 waves (the Christmas Mansion's cards). Their % gain raises this run's Infinite rewards.
+    cards: { every: 10, choices: 3, freeze: 15 },
+    // A Portal modifier from this pool joins the run when the wave is cleared (one per milestone).
+    modifierAt: { 25: 'easy', 50: 'medium', 75: 'hard', 100: 'nightmare' },
+    // Every 5th wave that isn't a Boss wave is all one kind of enemy (only kinds already unlocked by that wave).
+    themedEvery: 5,
+    themes: [
+        { name: "TANK WAVE",     icon: "🛡️", types: ['Tanky', 'Super Tanky', 'Ultra Tanky'] },
+        { name: "SHIELD WAVE",   icon: "🔷", types: ['Shielded', 'Super Shielded', 'Ultra Shielded'] },
+        { name: "RESISTANT WAVE", icon: "🟨", types: ['Resistant'] },
+        { name: "HIDDEN WAVE",   icon: "👻", types: ['Hidden', 'Super Hidden', 'Ultra Hidden'] },
+        { name: "STALKER RUSH",  icon: "💨", types: ['Stalker', 'Super Stalker', 'Ultra Stalker'] }
+    ]
+};
 const SHARINGAN_SIGHT = 0.5;          // Sharingan (equipment): sees camouflaged enemies inside 50% of Range (Dec 14)
 const TRANSFIG_BONUS_CAP = 20;       // Mahito's Transfiguration bonuses count at most 20 stacks (Dec 10)
 const TRANSFIG_BONUS_CAP_MODULO = 6; // ...and Mahito (Modulo)'s at most 6
@@ -5190,6 +5205,10 @@ const ACHIEVEMENTS_DB = [
     { id: 'pg_event',       cat: 'Progression', icon: '🏖️', name: "Beach Bum",          desc: "Complete an Event stage, or survive 10 waves of an endless one." },
     { id: 'pg_nightmare',   cat: 'Progression', icon: '😈', name: "Nightmare",          desc: "Complete a Nightmare Challenge." },
     { id: 'pg_infinite_50', cat: 'Progression', icon: '🌌', name: "Unstoppable",        desc: "Reach Wave 50 in Infinite mode." },
+    { id: 'pg_infinite_75', cat: 'Progression', icon: '🗼', name: "Still Climbing",     desc: "Reach Wave 75 in Infinite mode." },
+    { id: 'pg_infinite_100', cat: 'Progression', icon: '💯', name: "Triple Digits",     desc: "Reach Wave 100 in Infinite mode." },
+    { id: 'pg_infinite_150', cat: 'Progression', icon: '🌠', name: "Past The Stars",    desc: "Reach Wave 150 in Infinite mode." },
+    { id: 'pg_infinite_200', cat: 'Progression', icon: '♾️', name: "Truly Infinite",    desc: "Reach Wave 200 in Infinite mode." },
     { id: 'pg_looping_5',   cat: 'Progression', icon: '🌀', name: "It's just the way we're wired!", desc: "Reach Floor 5 in Looping Rooms." },
     { id: 'pg_time_chamber', cat: 'Progression', icon: '⏳', name: "Hyperbolic",        desc: "Begin a Time Chamber session." },
     { id: 'pg_portal',      cat: 'Progression', icon: '🌌', name: "Portal Cleared",     desc: "Complete a Portal run." },
@@ -5231,7 +5250,7 @@ const ACHIEVEMENT_TIERS = {
     ms_all_rarities: 3, ms_flawless: 3, ms_maxlevel: 3, ms_wandering: 4,
     // --- late-game progression ---
     pg_all_story: 4, pg_all_raids: 4, pg_nightmare: 3,
-    pg_infinite_25: 3, pg_infinite_50: 4, pg_looping_5: 3, pg_soul_society: 3,
+    pg_infinite_25: 3, pg_infinite_50: 4, pg_infinite_75: 4, pg_infinite_100: 4, pg_infinite_150: 4, pg_infinite_200: 4, pg_looping_5: 3, pg_soul_society: 3,
     // --- the hardest secret interactions ---
     ref_nine_ropes: 4, ref_record_holder: 4, ref_record_breaker: 4,
     ref_gutter: 4, ref_adapt: 4, ref_dessert: 4

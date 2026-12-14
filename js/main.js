@@ -4198,6 +4198,12 @@ const CHANGELOG = [
                 "Gyro (Ball Breaker)'s Right Eye: Scan now also Reveals every Camouflaged enemy in his Range (5s), so the whole team can hit them.",
                 "Yhwach (A) and Yhwach (Soul King) can see Camouflaged enemies (The Almighty).",
                 "Kars (Light Pillar)'s [Shining] range now shows Camouflaged enemies to every unit while they stand in it.",
+                "♾️ INFINITE got a shake-up. Every 10 waves you now pick 1 of 3 cards, the same cards as the Christmas Mansion. Each card's % gain raises your Infinite rewards for the rest of the run instead of Candy Canes, and each card brings its modifier with it. (Fast Forward skips the picks.)",
+                "Infinite milestone rewards grow as you climb: every 25 waves pays (wave ÷ 25)x the Gems and Shards, so wave 50 pays double and wave 100 pays 4x, and the Reroll Shards grow the same way (1 at wave 25, 2 at 50, 4 at 100).",
+                "Later maps paid the same Infinite Gems as Planet Namek. Infinite Gems per milestone are now 60-600 on Joestar Mansion, 70-700 on Cape Canaveral, 80-800 on Soul Society and 90-900 on Steel Ball Run.",
+                "Infinite gets harder in steps: clearing wave 25 adds a random easy Portal modifier for the rest of the run, wave 50 a medium one, wave 75 a hard one and wave 100 a nightmare one.",
+                "Infinite THEMED WAVES: every 5th wave that isn't a Boss wave is all one kind of enemy, a Tank Wave, Shield Wave, Resistant Wave, Hidden Wave or Stalker Rush, picked from the kinds already unlocked by that wave.",
+                "New Infinite achievements: Still Climbing (wave 75), Triple Digits (wave 100), Past The Stars (wave 150) and Truly Infinite (wave 200).",
             ]},
 
             { name: "Fixes", cls: "sec-red", icon: "🛠️", items: [
@@ -4762,6 +4768,7 @@ function checkMilestoneAchievements() {
     if (MAP_UNLOCK_ORDER.every(k => (player.storyProgress[k] || 0) >= MAPS[k].acts)) unlockAchievement('pg_all_story');
     if (Object.keys(RAID_MAPS).every(k => (player.raidProgress[k] || 0) >= RAID_MAPS[k].acts)) unlockAchievement('pg_all_raids');
     if (Object.values(player.records?.infinite || {}).some(w => (w || 0) >= 50)) unlockAchievement('pg_infinite_50');
+    [75, 100, 150, 200].forEach(n => { if (Object.values(player.records?.infinite || {}).some(w => (w || 0) >= n)) unlockAchievement('pg_infinite_' + n); });
     if ((player.records?.looping || 0) >= 5) unlockAchievement('pg_looping_5');
 }
 
@@ -4912,6 +4919,7 @@ function achievementProgress(a) {
         ms_collect_25: [player.inventory.length, 25], ms_collect_100: [player.inventory.length, 100],
         ms_pets_5: [(player.petInventory || []).length, 5],
         pg_infinite_25: [bestWave, 25], pg_infinite_50: [bestWave, 50],
+        pg_infinite_75: [bestWave, 75], pg_infinite_100: [bestWave, 100], pg_infinite_150: [bestWave, 150], pg_infinite_200: [bestWave, 200],
         pg_looping_5: [(player.records && player.records.looping) || 0, 5],
     };
     const p = map[a.id];
@@ -5467,6 +5475,7 @@ function endGame(reason, rewards = {}) {
     }
     if (gameEngine.mode === 'infinite' && (gameEngine.wave || 0) >= 25) unlockAchievement('pg_infinite_25');
     if (gameEngine.mode === 'infinite' && (gameEngine.wave || 0) >= 50) unlockAchievement('pg_infinite_50');
+    [75, 100, 150, 200].forEach(n => { if (gameEngine.mode === 'infinite' && (gameEngine.wave || 0) >= n) unlockAchievement('pg_infinite_' + n); });
 
     // --- LEADERBOARD & RECORD SAVING ---
     if (reason === 'win') {
@@ -9851,6 +9860,11 @@ function eventCandyChart(ev, cur) {
    can simply be re-run whenever anything changes. `fresh` plays the fold-out for a new hand. */
 function manorModifier(id) { return Object.values(PORTAL_MODIFIERS).flat().find(m => m.id === id) || null; }
 
+// Infinite reuses the Mansion's cards, but their gain goes to the run's rewards, not Candy Canes (Dec 14).
+function manorGainWords() {
+    return (gameEngine && gameEngine.mode === 'infinite') ? { icon: '🎁', short: 'Rewards', long: 'Reward Gain' } : { icon: '🍬', short: 'Candy Canes', long: 'Candy Cane Gain' };
+}
+
 function renderManorCards(fresh = false) {
     const wrap = document.getElementById('manor-cards'), strip = document.getElementById('manor-active');
     if (!wrap || !strip) return;
@@ -9865,7 +9879,8 @@ function renderManorCards(fresh = false) {
     const mods = (gameEngine.portalModifiers || []).map(manorModifier).filter(Boolean);
     const copies = taken.reduce((n, c) => n + m.cards[c.id], 0);
     const chips = [];
-    if (taken.length) chips.push(`<span class="ma-chip candy${m.candyPct < 0 ? ' bad' : ''}" title="Candy Cane Gain from every card you've taken">🍬 ${m.candyPct >= 0 ? '+' : ''}${m.candyPct}% Candy Canes</span>`);
+    const gw = manorGainWords();
+    if (taken.length) chips.push(`<span class="ma-chip candy${m.candyPct < 0 ? ' bad' : ''}" title="${gw.long} from every card you've taken">${gw.icon} ${m.candyPct >= 0 ? '+' : ''}${m.candyPct}% ${gw.short}</span>`);
     if (copies || mods.length) {
         const bits = [];
         if (copies) bits.push(`${copies} card${copies > 1 ? 's' : ''}`);
@@ -9885,7 +9900,7 @@ function renderManorCards(fresh = false) {
         const tag = pick.tag ? manorModifier(pick.tag) : null;
         const have = tag && gameEngine.portalModifiers.includes(tag.id);
         const owned = m.cards[c.id] || 0;
-        const gain = c.candy === 'chaos' ? '🍬 -50% to +50% Candy Canes' : (c.candy ? `🍬 +${c.candy}% Candy Canes` : 'No Candy Cane Gain');
+        const gain = c.candy === 'chaos' ? `${gw.icon} -50% to +50% ${gw.short}` : (c.candy ? `${gw.icon} +${c.candy}% ${gw.short}` : `No ${gw.long}`);
         return `
             <button class="manor-card" style="--mc:${r.color}; animation-delay:${i * 0.12}s;" onclick="gameEngine.pickManorCard(${i})">
                 <div class="mc-rarity">${c.rarity}</div>
@@ -9919,7 +9934,8 @@ function openManorActiveModal() {
             <div class="ma-row-head">${icon} ${name}${count > 1 ? ` <span class="ma-row-x">×${count}</span>` : ''}</div>
             <div class="ma-row-desc">${desc}</div>
         </div>`;
-    let html = `<div class="ma-total${m.candyPct < 0 ? ' bad' : ''}">🍬 ${m.candyPct >= 0 ? '+' : ''}${m.candyPct}% Candy Cane Gain</div>`;
+    const gw = manorGainWords();
+    let html = `<div class="ma-total${m.candyPct < 0 ? ' bad' : ''}">${gw.icon} ${m.candyPct >= 0 ? '+' : ''}${m.candyPct}% ${gw.long}</div>`;
     if (taken.length) {
         html += `<div class="ma-group">Cards taken</div>`;
         html += taken.map(c => row(MANOR_CARD_RARITIES[c.rarity].color, c.icon, c.name, m.cards[c.id], c.desc)).join('');
@@ -9930,7 +9946,7 @@ function openManorActiveModal() {
     }
     if (m.chaosNext) html += `<div class="ma-group bad">🎲 The next draw is nothing but Chaos cards.</div>`;
     document.getElementById('modal-body').innerHTML = `<div class="ma-scroll">${html}</div>`;
-    document.getElementById('modal-title').innerText = "RUNNING IN THIS MANOR";
+    document.getElementById('modal-title').innerText = gameEngine.mode === 'infinite' ? "RUNNING IN THIS RUN" : "RUNNING IN THIS MANOR";
     const closeBtn = document.querySelector('#modal-overlay .close-modal');
     if (closeBtn) closeBtn.innerText = "CLOSE";
     document.getElementById('modal-overlay').style.display = 'flex';

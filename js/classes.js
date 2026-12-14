@@ -835,7 +835,7 @@ class GameEngine {
         /* CHRISTMAS MANSION CARDS (see MANOR_CARDS). Only an event with a card draft gets this.
            cards: id -> copies taken · candyPct: total Candy Cane Gain % · drafts: dealt hands waiting to
            be picked, oldest first · freeze: real seconds left before a wave may start. */
-        this.manor = (this.mode === 'event' && this.eventDef && this.eventDef.cards) ? {
+        this.manor = ((this.mode === 'event' && this.eventDef && this.eventDef.cards) || this.mode === 'infinite') ? {
             cards: {}, candyPct: 0, chaosNext: false, drafts: [], freeze: 0,
             reversalCasts: 0, hauntClock: 0, ghosts: [], draftSeq: 0
         } : null;
@@ -2081,7 +2081,7 @@ class GameEngine {
         if (this.maxWaves > 0 && this.wave > this.maxWaves) return;
         // Christmas Mansion: no wave may start while freshly dealt cards are still holding the mansion.
         if (this.manor && this.manor.freeze > 0) {
-            if (!this.simulating) showNotification(`🃏 The cards hold the mansion still, next wave in ${Math.ceil(this.manor.freeze)}s.`, 'info', 1500);
+            if (!this.simulating) showNotification(`🃏 ${this.mode === 'infinite' ? 'Pick a card first' : 'The cards hold the mansion still'}, next wave in ${Math.ceil(this.manor.freeze)}s.`, 'info', 1500);
             return;
         }
 
@@ -2092,6 +2092,17 @@ class GameEngine {
         const isWanderingWave = !!(this.wanderingBoss && this.wave === this.wanderingWave);
         if (isWanderingWave) enemyCount = 1;
         this.enemiesToSpawn = enemyCount;
+        // INFINITE themed waves (Dec 14): every 5th wave that isn't a Boss wave is one kind of enemy.
+        this.waveTheme = null;
+        if (this.mode === 'infinite' && this.wave % INFINITE_MODE.themedEvery === 0 && this.wave % 10 !== 0) {
+            const themes = INFINITE_MODE.themes
+                .map(t => ({ ...t, types: t.types.filter(k => ENEMY_TYPES[k] && this.wave >= ENEMY_TYPES[k].unlockWave) }))
+                .filter(t => t.types.length);
+            if (themes.length) {
+                this.waveTheme = themes[Math.floor(Math.random() * themes.length)];
+                if (!this.simulating) showNotification(`${this.waveTheme.icon} Wave ${this.wave}: ${this.waveTheme.name}!`, 'info', 3500);
+            }
+        }
         this.spawnTimer = 0;
         document.getElementById('start-wave-btn').style.display = 'none';
 
@@ -2176,7 +2187,8 @@ class GameEngine {
         if (isBossWave && this.enemiesToSpawn === 1) {
             enemyTypeKey = 'Boss';
         } else {
-            const availableTypes = Object.keys(ENEMY_TYPES).filter(key => key !== 'Boss' && !ENEMY_TYPES[key].isWandering && this.wave >= ENEMY_TYPES[key].unlockWave);
+            const availableTypes = (this.waveTheme && this.waveTheme.types.length) ? this.waveTheme.types
+                : Object.keys(ENEMY_TYPES).filter(key => key !== 'Boss' && !ENEMY_TYPES[key].isWandering && this.wave >= ENEMY_TYPES[key].unlockWave);
             enemyTypeKey = availableTypes[Math.floor(Math.random() * availableTypes.length)] || 'Basic';
         }
         if (this.devForceType) enemyTypeKey = this.devForceType;   // the dev menu's Spawn button
@@ -2377,17 +2389,21 @@ class GameEngine {
         if (this.mode === 'infinite' && this.wave % 25 === 0) {
             const infRewards = this.mapData.infiniteRewards || [];
             const rMult = this.rewardMult || 1.0;
+            // Rewards grow with the climb (wave 50 pays 2x, wave 100 pays 4x) and with the cards taken (Dec 14).
+            const tier = this.wave / 25;
+            const amtMult = rMult * tier * this.infiniteCardMult();
             let earnedGems = 0;
             let earnedShards = {};
             let gotReward = false;
 
-            player.rerollShards += 1; // Grant Reroll Shard
-            this.infiniteRunRewards.rerollShards += 1;
-            if (!this.simulating) showNotification("+1 Reroll Shard!", "success");
+            const rerolls = Math.max(1, Math.floor(tier)); // 1 at wave 25, 2 at 50, 4 at 100...
+            player.rerollShards += rerolls;
+            this.infiniteRunRewards.rerollShards += rerolls;
+            if (!this.simulating) showNotification(`+${rerolls} Reroll Shard${rerolls > 1 ? 's' : ''}!`, "success");
 
             infRewards.forEach(r => {
                 if (Math.random() * 100 <= (r.chance * rMult)) {
-                    const amt = Math.floor((Math.random() * ((r.max || r.min) - r.min + 1) + r.min) * rMult);
+                    const amt = Math.floor((Math.random() * ((r.max || r.min) - r.min + 1) + r.min) * amtMult);
                     if (r.name === "Gems") earnedGems += amt;
                     else if (r.name.includes("Shard")) earnedShards[r.rarity] = (earnedShards[r.rarity] || 0) + amt;
                     gotReward = true;
@@ -2412,6 +2428,7 @@ class GameEngine {
             }
         }
         // ----------------------------------------------------
+        if (this.mode === 'infinite') this.infiniteWaveCleared(this.wave);
 
         if (this.mode === 'event' && this.eventDef && this.eventDef.endless) this.payEndlessEventWave();
 
@@ -2477,9 +2494,30 @@ class GameEngine {
        only rolled once it reaches the front, so a Chaos card taken from the one before it can
        still turn it into all Chaos. Every deal holds waves for cards.freeze real seconds. */
     manorCount(id) { return this.manor ? (this.manor.cards[id] || 0) : 0; }
+    // The card draft's settings: the event's own, or Infinite's (Dec 14).
+    manorCfg() { return (this.mode === 'event' && this.eventDef && this.eventDef.cards) || INFINITE_MODE.cards; }
+    // Infinite: every taken card's % gain raises the run's milestone rewards. Never below zero.
+    infiniteCardMult() { return this.manor ? Math.max(0, 1 + this.manor.candyPct / 100) : 1; }
+
+    /* INFINITE, called once per wave cleared (Dec 14). Milestone waves add a Portal modifier that
+       stays for the rest of the run, and every 10th wave deals a card pick. Fast Forward skips the
+       picks, since nobody is there to choose. */
+    infiniteWaveCleared(W) {
+        const pool = INFINITE_MODE.modifierAt[W];
+        if (pool) {
+            const options = (PORTAL_MODIFIERS[pool] || []).filter(md => !this.portalModifiers.includes(md.id));
+            if (options.length) {
+                const md = options[Math.floor(Math.random() * options.length)];
+                this.portalModifiers.push(md.id);
+                if (!this.simulating) showNotification(`${md.icon} Wave ${W}: ${md.name} joins the run. ${md.desc}`, 'error', 6000);
+                if (typeof renderManorCards === 'function') renderManorCards();
+            }
+        }
+        if (this.manor && !this.simulating && W % INFINITE_MODE.cards.every === 0) this.dealManorDraft(W);
+    }
 
     dealManorDraft(wave) {
-        const m = this.manor, cfg = this.eventDef.cards;
+        const m = this.manor, cfg = this.manorCfg();
         m.drafts.push({ id: ++m.draftSeq, wave, cards: null });
         // "Never Pause": the hand still folds out, the mansion simply doesn't hold its breath for it.
         m.freeze = player.settings.manorNeverPause ? 0 : Math.max(m.freeze, cfg.freeze || 15);
@@ -2491,7 +2529,7 @@ class GameEngine {
     rollFrontManorDraft() {
         const m = this.manor, front = m.drafts[0];
         if (!front || front.cards) return;
-        const n = (this.eventDef.cards && this.eventDef.cards.choices) || 3;
+        const n = this.manorCfg().choices || 3;
         const chaosOnly = m.chaosNext;
         m.chaosNext = false;
         const rarities = Object.keys(MANOR_CARD_RARITIES);
@@ -2541,7 +2579,7 @@ class GameEngine {
         if (card.id === 'reversal') this.castReversal();
 
         const tag = pick.tag ? Object.values(PORTAL_MODIFIERS).flat().find(md => md.id === pick.tag) : null;
-        const gainText = gain ? ` · ${gain > 0 ? '+' : ''}${gain}% Candy Canes` : '';
+        const gainText = gain ? ` · ${gain > 0 ? '+' : ''}${gain}% ${this.mode === 'infinite' ? 'Rewards' : 'Candy Canes'}` : '';
         showNotification(`${card.icon} ${card.name}${tag ? ` (${tag.name})` : ''} taken${gainText}${m.chaosNext ? ' · next draw is ALL CHAOS' : ''}`, gain < 0 ? 'error' : 'success', 4000);
         this.visualEffects.push(new DamageNumber(this.cameraX + this.baseWidth / 2, this.cameraY + 130, `${card.icon} ${card.name.toUpperCase()}`, MANOR_CARD_RARITIES[card.rarity].color));
 
