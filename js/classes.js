@@ -394,13 +394,27 @@ function canUnitSeeCamo(unit) {
     // Granted for a window by Johnny's Golden Ratio, or permanently by Mahoraga's adaptation.
     if ((unit.camoSightTimer || 0) > 0 || unit.camoSightPermanent) return true;
     const p = unit.passives || [];
-    // Gojo (Strongest), only while the Six Eyes artifact is actually on him.
-    if (p.some(x => x.type === "Six Eyes") && typeof unit.hasEquip === 'function' && unit.hasEquip(110)) return true;
+    // Six Eyes (110) and Byakugan (104): anyone wearing either sees camo (Dec 14, was Gojo (Strongest) only).
+    if (typeof unit.hasEquip === 'function' && (unit.hasEquip(110) || unit.hasEquip(104))) return true;
+    // Yhwach (A) / Yhwach (Soul King): The Almighty sees what is coming, hidden or not (Dec 14).
+    if (p.some(x => x.type === "The Almighty" || x.type === "The Almighty One")) return true;
     // Kars (Perfect Lifeform)'s senses, and the Reptilia mode's tongue.
     if (p.some(x => x.type === "[Immediate Senses]" || x.type === "[Tracking Tongue]")) return true;
     // The Ninja Monkey line sees camo from the moment it's placed, no upgrades needed.
     if (p.some(x => x.type === "Ninja")) return true;
     return false;
+}
+
+// Is this enemy inside a [Shining] Kars (Light Pillar)'s range? The list of shining Kars is built once
+// per frame, since this runs for every unit against every camouflaged enemy.
+function camoLitByShining(enemy) {
+    if (typeof gameEngine === 'undefined' || !gameEngine || !gameEngine.units) return false;
+    const c = camoLitByShining._cache;
+    if (!c || c.frame !== gameEngine._frameId) {
+        const lit = gameEngine.units.filter(u => u.active && u.shiningActive).map(u => ({ x: u.x, y: u.y, r: u.getStats().rng }));
+        camoLitByShining._cache = { frame: gameEngine._frameId, lit };
+    }
+    return camoLitByShining._cache.lit.some(k => Math.hypot(k.x - enemy.x, k.y - enemy.y) <= k.r);
 }
 
 // Can `unit` legally TARGET `enemy` right now? Wamuu's horn is a partial answer: he only sees a
@@ -410,6 +424,13 @@ function canUnitTarget(unit, enemy, rng) {
     // REVEALED: dragged into the open, so every unit can see it while it lasts.
     if (enemy.statuses && enemy.statuses.some(s => s.type === 'revealed')) return true;
     if (canUnitSeeCamo(unit)) return true;
+    // Kars (Light Pillar), [Shining]: anything standing in his lit range is visible to every unit (Dec 14).
+    if (camoLitByShining(enemy)) return true;
+    // Sharingan (103): hidden enemies inside half the Range can be targeted (Dec 14).
+    if (unit && typeof unit.hasEquip === 'function' && unit.hasEquip(103)) {
+        const reach = (rng != null ? rng : unit.getStats().rng) * SHARINGAN_SIGHT;
+        if (Math.hypot(enemy.x - unit.x, enemy.y - unit.y) <= reach) return true;
+    }
     // Zero (pet), Leading The Way: hidden enemies inside half the Range can be targeted (Dec 13).
     if (unit && typeof unit.hasPetPassive === 'function' && unit.hasPetPassive('leading_the_way')) {
         const reach = (rng != null ? rng : unit.getStats().rng) * CHRISTMAS_EXTRAS.zeroSight;
@@ -9273,7 +9294,17 @@ class Unit {
                     gameEngine.visualEffects.push(new DamageNumber(e.x, e.y - 30, "EXECUTED", "#e74c3c"));
                 }
                 // "Right Eye: Scan", above 400 SPIN, mark everything in range.
-                if (this.passives.some(p => p.type === "Right Eye: Scan") && (this.spin || 0) > 400) e.applyStatus({ type: 'scanned' }, this);
+                if (this.passives.some(p => p.type === "Right Eye: Scan") && (this.spin || 0) > 400) {
+                    e.applyStatus({ type: 'scanned' }, this);
+                    // ...and the scan drags every camouflaged enemy in range into the open, once per attack (Dec 14).
+                    if (this._scanRevealFrame !== gameEngine._frameId) {
+                        this._scanRevealFrame = gameEngine._frameId;
+                        const sr = this.getStats().rng;
+                        gameEngine.enemies.forEach(ce => {
+                            if (ce.active && ce.isCamo && Math.hypot(ce.x - this.x, ce.y - this.y) <= sr) ce.applyStatus({ type: 'revealed', duration: REVEALED_DEFAULT_DURATION }, this);
+                        });
+                    }
+                }
                 // "Ball Breaker", at half the bar or better, attacks rot the target.
                 if (this.passives.some(p => p.type === "Ball Breaker") && (this.spin || 0) >= this.spinMax * 0.5) e.applyStatus({ type: 'decay' }, this);
             }

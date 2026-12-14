@@ -974,6 +974,7 @@ const FUZZY_JACKPOT_BANK = 1;       // Fuzzy Dice, Jackpot: a 6x banks +1x for f
 const DIVINE_BRAWL_MAX_STACKS = 40; // Dabura VS Mahoraga, Brawl Between Divine Beings: at most 40 kills (+100%) (Dec 13)
 const CURRY_GOAT_MAX_STACKS = 20;   // Mini Curry, Greatest Shooter Of All Time: at most 20 stacks (+200%) (Dec 13)
 const UNFATHOMABLE_MAX_BONUS = 1.0; // Unfathomable (Hyper Trait): Compounding Interest stops at +100% (40 waves) (Dec 13)
+const SHARINGAN_SIGHT = 0.5;          // Sharingan (equipment): sees camouflaged enemies inside 50% of Range (Dec 14)
 const TRANSFIG_BONUS_CAP = 20;       // Mahito's Transfiguration bonuses count at most 20 stacks (Dec 10)
 const TRANSFIG_BONUS_CAP_MODULO = 6; // ...and Mahito (Modulo)'s at most 6
 function transfigBonusCap(unit) { return unit && unit.db && unit.db.name === "Mahito (Modulo)" ? TRANSFIG_BONUS_CAP_MODULO : TRANSFIG_BONUS_CAP; }
@@ -1984,7 +1985,7 @@ const UNITS_DB = [
             { type: "Haschwalth", desc: "MANUAL ABILITY: Select a unit in range. It becomes tagged as a Quincy, attacks whenever Yhwach does, and can no longer attack on its own. It permanently gains +20% of Yhwach's current Damage (flat). This process creates a physical line (Bond) between the two." },
             { type: "A Sealed King", desc: "Pressing Sell always shatters this unit instead (no payout, cannot be placed again), the way to proc its other shatter passives." },
             { type: '"My King."', desc: "If Yhwach is shattered and has a Haschwalth partner selected, that unit gains 50% of Yhwach's Damage and Range (flat)." },
-            { type: "The Almighty", desc: "If a life would have been lost, instantly apply Confused (10s) to all enemies regardless of cooldown, and ignore the stock loss. (2m Cooldown)" }
+            { type: "The Almighty", desc: "If a life would have been lost, instantly apply Confused (10s) to all enemies regardless of cooldown, and ignore the stock loss. (2m Cooldown) This unit can also see Camouflaged enemies." }
         ],
         evolvesTo: "Yhwach (Soul King)", evolutionCost: { Mythic: 5, Celestial: 3 }
     },
@@ -1995,7 +1996,7 @@ const UNITS_DB = [
             { type: "Haschwalth", desc: "MANUAL ABILITY: Select a unit in range. It becomes tagged as a Quincy, attacks whenever Yhwach does, and can no longer attack on its own. It permanently gains +20% of Yhwach's current Damage (flat). This process creates a physical line (Bond) between the two." },
             { type: "A Sealed King", desc: "Pressing Sell always shatters this unit instead (no payout, cannot be placed again), the way to proc its other shatter passives." },
             { type: '"My King."', desc: "If Yhwach is shattered and has a Haschwalth partner selected, that unit gains 50% of Yhwach's Damage and Range (flat)." },
-            { type: "The Almighty One", desc: "If a life would have been lost, instantly apply Confused (20s) to all enemies regardless of cooldown, and ignore the stock loss. (1m Cooldown)" },
+            { type: "The Almighty One", desc: "If a life would have been lost, instantly apply Confused (20s) to all enemies regardless of cooldown, and ignore the stock loss. (1m Cooldown) This unit can also see Camouflaged enemies." },
             { type: "900 Years", desc: "When you DO lose a life stock, this unit instantly deals 5x damage to all enemies in range. Does not bypass shields." },
             { type: "90 Years", desc: "When an enemy leaves this unit's range, gain +2.5% Damage for 5s. (Stacks)" },
             { type: "9 Years", desc: "When an enemy dies in range, gain +3% Range for 5s. (Stacks, up to +100%)" },
@@ -2499,7 +2500,7 @@ const UNITS_DB = [
             { type: "Rotational Force", desc: "Each enemy hit grants 50 SPIN, so a wide hit winds up several times over. Every 100 SPIN held cuts SPA by 2.5%, capped at -60%." },
             { type: "Physics & Whatnot", desc: "SPIN bleeds away at 50 per second." },
             { type: "Pizza Mozzarella", desc: "Go 5s without attacking and Gyro gets bored, permanently raising the SPIN bar's maximum by 5 every second he stays idle." },
-            { type: "Right Eye: Scan", desc: "Attacking while SPIN is above 400 afflicts every enemy in range with Scanned." },
+            { type: "Right Eye: Scan", desc: "Attacking while SPIN is above 400 afflicts every enemy in range with Scanned, and Reveals every Camouflaged enemy in range." },
             { type: "Natural Golden Rectangle", desc: "Horse Speed rises by 3% per 125 SPIN held. No cap." },
             { type: "Golden Ratio", desc: "When SPIN passes through the golden ratio point of its bar, the next attack becomes Full AOE." },
             { type: "Ball Breaker", desc: "While SPIN sits at half the bar's maximum or higher, attacks inflict Decay." }
@@ -2878,7 +2879,7 @@ const UNITS_DB = [
             { type: "Pillarmen's Power", desc: "This unit's stun durations are 25% shorter." },
             { type: "Blades Upon Blades", desc: "Attacks inflict Bleed. Hitting an enemy that already has Bleed decreases this unit's SPA by 5% per hit, down to -50%. Stacks, and stacking does not refresh the timer." },
             { type: "Light Mode", desc: "Once this unit's SPA is lowered by at least 25%, it begins [Shining]. [Shining] switches off again the moment those boosts fall back below 25%." },
-            { type: "[Shining]", desc: "This unit's range is highlighted. Every enemy inside it is slowed by 30% and takes 50% more damage from every unit carrying the 'Pillarmen' tag." },
+            { type: "[Shining]", desc: "This unit's range is highlighted. Every enemy inside it is slowed by 30%, takes 50% more damage from every unit carrying the 'Pillarmen' tag, and can be seen by every unit even if Camouflaged." },
             { type: "Blinding", desc: "Killing an enemy while [Shining] is active inflicts Blinded in a Circle AOE (50) centred on where that enemy fell." }
         ],
         upgrades: [
@@ -2925,14 +2926,14 @@ const UNITS_DB = [
 const EQUIPMENT_DB = [
     { id: 101, name: "Senzu Bean", rarity: "Rare", icon: "🫘", image: "img/equips/rare/senzu_bean.png", desc: "Yummy." },
     { id: 102, name: "Unnamed Zanpakutō", rarity: "Epic", icon: "⚔️", image: "img/equips/epic/unnamed_zanpakuto.png", desc: "Status effects dealt by this unit are 1.5x as long.", isStageDrop: true },
-    { id: 103, name: "Sharingan", rarity: "Legendary", icon: "🔴", image: "img/equips/legendary/sharingan.png", desc: "Inflicts Confused for 2.5s every other attack." },
-    { id: 104, name: "Byakugan", rarity: "Legendary", icon: "⚪", image: "img/equips/legendary/byakugan.png", desc: "Enemies entering range instantly take 25% of current damage." },
+    { id: 103, name: "Sharingan", rarity: "Legendary", icon: "🔴", image: "img/equips/legendary/sharingan.png", desc: "Inflicts Confused for 2.5s every other attack. Sees Camouflaged enemies within 50% of Range." },
+    { id: 104, name: "Byakugan", rarity: "Legendary", icon: "⚪", image: "img/equips/legendary/byakugan.png", desc: "Enemies entering range instantly take 25% of current damage. The wearer can see Camouflaged enemies." },
     { id: 105, name: "Berserker Armor", rarity: "Mythic", icon: "🦾", image: "img/equips/mythic/berserker_armor.png", desc: "Max upgrade on place, 2x Dmg, 0.5x SPA. Sells after 3 attacks. Costs 3x to place." },
     { id: 106, name: "Sukuna Finger", rarity: "Mythic", icon: "☝️", image: "img/equips/mythic/sukuna_finger.png", desc: "Cycles every 30s: Vessel (-15% Dmg/Rng, +5% SPA) -> Fallen (+30% Dmg/Rng, -10% SPA, Bleed).", isStageDrop: true },
     { id: 107, name: "Nanami's Cleaver", rarity: "Mythic", icon: "🔪", image: "img/equips/mythic/nanamis_cleaver.png", desc: "Forced 70 AOE Line. 2x Damage if enemy is at 7:3 ratio of range." },
     { id: 108, name: "Hollow Mask", rarity: "Celestial", icon: "🎭", image: "img/equips/celestial/hollow_mask.png", desc: "Every 3rd hit: +50% Dmg. 25% chance to go Vastolorde (+75% Dmg, +25% Rng, 45° Cone) for 15s." },
     { id: 109, name: "Nyoibo", rarity: "Celestial", icon: "🥢", image: "img/equips/celestial/nyoibo.png", desc: "10th hit: 2x Range, 120 Line AOE. Every 5th activation: Full AOE, +75% Dmg." },
-    { id: 110, name: "Six Eyes", rarity: "Celestial", icon: "♾️", image: "img/equips/celestial/six_eyes.png", desc: "15% kill chance: Red/Blue orbs (15% Dmg/s). Touching = Purple (45% Dmg/s). Immune to debuffs." },
+    { id: 110, name: "Six Eyes", rarity: "Celestial", icon: "♾️", image: "img/equips/celestial/six_eyes.png", desc: "15% kill chance: Red/Blue orbs (15% Dmg/s). Touching = Purple (45% Dmg/s). Immune to debuffs. The wearer can see Camouflaged enemies." },
     { id: 111, name: "Transfigured Soul", rarity: "Legendary", icon: "👻", image: "img/equips/legendary/transfigured_soul.png", desc: "Attacks inflict Transfiguration. Every 35s, summon a Transfigured Human (50% Dmg HP).", isStageDrop: true },
     { id: 112, name: "Spatula", rarity: "Mythic", icon: "🍳", image: "img/equips/mythic/spatula.png", desc: "Attacks apply Seared. If unit already applies Seared, +15% Dmg per Seared enemy.", isStageDrop: true },
     { id: 113, name: "Secret Formula", rarity: "Celestial", icon: "📜", image: "img/equips/celestial/secret_formula.png", desc: "Manual Ability: Buff unit +50% Dmg (10s). Mr. Krabs: 'True Krabby Patty' (Global +25% Dmg, +45% Farm Money)." },

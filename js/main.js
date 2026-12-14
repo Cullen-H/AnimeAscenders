@@ -4191,6 +4191,13 @@ const CHANGELOG = [
                 "Killua (Godspeed) 99 → 75 and Yoruichi (Shunkō) 148 → 115 base Damage. Both were still far ahead of the other Mythics after the last pass.",
                 "🎄 Christmas Mansion cards: Fragile now gives +15% Candy Canes (was +35%), since a team that never sells lost nothing for it, and Unfocused gives +10% (was +20%, more than Weaken for a far smaller penalty).",
                 "UNFATHOMABLE (Legendary Hyper Trait)'s Compounding Interest now stops at +100% (40 waves). In the endless Christmas Mansion it reached 8x by wave 200.",
+                "👁️ HIDDEN ENEMIES are easier to answer. They show up from wave 18, but until now nothing below Mythic could see them. These can now see Camouflaged enemies:",
+                "BYAKUGAN (Legendary equipment): whoever wears it can see Camouflaged enemies.",
+                "SIX EYES (Celestial equipment): whoever wears it can see Camouflaged enemies, not just Gojo (Strongest). Gojo keeps his guaranteed on-kill effect.",
+                "SHARINGAN (Legendary equipment): sees Camouflaged enemies within half of its wearer's Range.",
+                "Gyro (Ball Breaker)'s Right Eye: Scan now also Reveals every Camouflaged enemy in his Range (5s), so the whole team can hit them.",
+                "Yhwach (A) and Yhwach (Soul King) can see Camouflaged enemies (The Almighty).",
+                "Kars (Light Pillar)'s [Shining] range now shows Camouflaged enemies to every unit while they stand in it.",
             ]},
 
             { name: "Fixes", cls: "sec-red", icon: "🛠️", items: [
