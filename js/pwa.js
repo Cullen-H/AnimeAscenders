@@ -10,6 +10,8 @@
    - Notices when a newer version has been published (version.txt) and
      offers a tap-to-update button, so an open or cached copy never
      stays out of date.
+   - After an update has loaded, says so once with a small notice that
+     opens the update log when tapped.
    ===================================================================== */
 (function () {
     'use strict';
@@ -63,7 +65,7 @@
 
     /* Updates. publish.sh writes the build's id into BUILD below and into version.txt. If the site's
        version.txt says something newer, this copy is out of date: offer a reload (never mid-match). */
-    const BUILD = '20261213085453';
+    const BUILD = '20261214025323';
     let updBtn = null;
     async function checkUpdate() {
         if (BUILD === 'dev' || !navigator.onLine) return;
@@ -84,7 +86,26 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
     setInterval(checkUpdate, 10 * 60 * 1000);
 
+    /* "Game updated" notice: shown once, the first time a new build runs on this device. */
+    function updatedNotice() {
+        if (BUILD === 'dev') return;
+        let prev = null;
+        try { prev = localStorage.getItem('aa_build'); localStorage.setItem('aa_build', BUILD); } catch (e) { return; }
+        if (!prev || prev === BUILD) return; // first install, or nothing new
+        const cl = typeof CHANGELOG !== 'undefined' && CHANGELOG[0];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.innerHTML = '✨ <b>Game updated' + (cl ? ' (' + cl.version + ' ' + cl.title + ')' : '') + '</b><br><span style="font-weight:600;opacity:.85">Tap to see what\'s new</span>';
+        b.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translate(-50%,20px);opacity:0;z-index:99998;padding:10px 18px;border-radius:14px;background:linear-gradient(180deg,#2f7cf6,#1d5fd0);color:#fff;font:800 14px/1.3 Barlow,sans-serif;border:0;box-shadow:0 8px 22px rgba(0,0,0,.5);cursor:pointer;text-align:center;transition:opacity .4s,transform .4s';
+        const hide = () => { b.style.opacity = '0'; b.style.transform = 'translate(-50%,20px)'; setTimeout(() => b.remove(), 450); };
+        b.onclick = () => { hide(); if (typeof showUpdateLog === 'function') showUpdateLog(); };
+        document.body.appendChild(b);
+        requestAnimationFrame(() => { b.style.opacity = '1'; b.style.transform = 'translate(-50%,0)'; });
+        setTimeout(hide, 12000);
+    }
+
     window.addEventListener('load', () => {
+        setTimeout(updatedNotice, 1500);
         setTimeout(checkUpdate, 2500);
         navigator.serviceWorker.register('sw.js')
             .then(() => navigator.serviceWorker.ready)

@@ -4103,7 +4103,7 @@ const CHANGELOG = [
                 "📐 SMALL SCREEN FIXES: in the Team menu, picking a unit no longer squeezes the five slots off the edges of the screen. When there isn't room, the unit's details move above the slots instead. In the Play menu, START no longer gets pushed off the bottom corner, and the difficulty box has room to show its number.",
                 "Evolving a unit that's in your team no longer takes it out. The evolved unit stays in the same slot, keeps that slot's equipment and pet, and replaces the old unit in your saved team presets too.",
                 "📱 The phone shrinks to fit short screens, so its top and bottom are no longer cut off on handhelds.",
-                "⬇ UPDATES: the installed app now always checks for a newer version instead of reusing its saved copy for a while, and if you have the game open when an update comes out, an \"Update ready\" button appears at the top. Tap it to load the new version."
+                "⬇ UPDATES: the installed app now always checks for a newer version instead of reusing its saved copy for a while, and if you have the game open when an update comes out, an \"Update ready\" button appears at the top. Tap it to load the new version. After an update loads, a small \"Game updated\" notice pops up once at the bottom; tap it to see what's new."
             ]},
 
             { name: "New Mechanics", cls: "sec-purple", icon: "✨", items: [
