@@ -65,7 +65,7 @@
 
     /* Updates. publish.sh writes the build's id into BUILD below and into version.txt. If the site's
        version.txt says something newer, this copy is out of date: offer a reload (never mid-match). */
-    const BUILD = '20261214025323';
+    const BUILD = '20261214025949';
     let updBtn = null;
     async function checkUpdate() {
         if (BUILD === 'dev' || !navigator.onLine) return;

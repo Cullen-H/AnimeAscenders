@@ -13,6 +13,8 @@
    - Double-tap a unit card to lock it (same as a mouse double-click).
    - In a match: on-screen Pause, Phone and Upgrade-all buttons.
    - Phone minigames that need keys get on-screen buttons.
+   - Key hints (T, X, 1-5, P, Q/W/E...) change to controller buttons, or are
+     hidden / reworded for touch.
    - Tier List: tap a unit to read its note, tap again to open it.
 
    CONTROLLER
@@ -67,7 +69,10 @@
         #thor-mg-pad button { min-width: 70px; height: 58px; font-size: 20px; }
         body.thor-touch #thor-match-btns.on, body.thor-pad #thor-match-btns.on { display: flex; }
         .tl-unit.thor-tip .tl-tip { display: block; }
-        .tl-unit.thor-tip { z-index: 5; }    `;
+        .tl-unit.thor-tip { z-index: 5; }
+        body.thor-hints .slot-hotkey { display: none; }
+        body.thor-touch:not(.thor-pad) .uc-key { display: none; }
+        .uc-key.thor-btn { border-radius: 50%; background: #2b2f38; color: #fff; box-shadow: 0 0 0 2px #e8ecf0, 0 2px 0 2px #9aa3b2; }    `;
     document.head.appendChild(css);
 
     /* --------------------------------------- tier list "why is it here" notes */
@@ -278,6 +283,49 @@
             b.addEventListener('pointerdown', down);
             b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
             pad.appendChild(b);
+        }
+    }
+
+    /* ------------------------------------------- key hints for touch / controller */
+    // The game labels things with keyboard keys (T, X, 1-5, P, Q/W/E...). With a controller
+    // they show the controller's button instead, and with touch the ones that need a keyboard
+    // are hidden or reworded. A mouse and keyboard see the game's own labels.
+    const UC_PAD = { T: 'Y', X: 'X' };
+    const MG_TEXT = {
+        pad: { coconut: 'D-pad ◀ ▶ to move', flappy: 'A to flap', timing: 'X / Y / A when dots hit the line!', subway: 'D-pad ◀ ▶ to switch lanes. Avoid trains!', tictactoe: 'A to place X. Beat the AI!' },
+        touch: { coconut: 'Hold ◀ ▶ below to move', flappy: 'Tap to flap', timing: 'Tap 1 / 2 / 3 below when dots hit the line!', subway: 'Tap ◀ ▶ below to switch lanes. Avoid trains!', tictactoe: 'Tap to place X. Beat the AI!' }
+    };
+    const PHONE_HINT = {
+        pad: '<span class="kbd">LB</span> open / close <span class="kbd">B</span> back <span class="kbd">A</span> open an app',
+        touch: 'Tap an app to open it'
+    };
+    function inputMode() {
+        const b = document.body.classList;
+        return b.contains('thor-pad') ? 'pad' : b.contains('thor-touch') ? 'touch' : null;
+    }
+    function keyHints() {
+        const m = inputMode();
+        document.body.classList.toggle('thor-hints', !!m);
+        for (const k of document.querySelectorAll('.uc-key')) {
+            const own = k.dataset.kb && k.textContent === k.dataset.shown ? k.dataset.kb : k.textContent;
+            k.dataset.kb = own;
+            const want = m === 'pad' ? (UC_PAD[own] || own) : own;
+            if (k.textContent !== want) k.textContent = want;
+            k.dataset.shown = want;
+            k.classList.toggle('thor-btn', m === 'pad');
+        }
+        const ph = document.querySelector('.phone-hint');
+        if (ph) {
+            if (ph.dataset.kb === undefined) ph.dataset.kb = ph.innerHTML;
+            const want = m ? PHONE_HINT[m] : ph.dataset.kb;
+            if (ph.innerHTML !== want) ph.innerHTML = want;
+        }
+        const ins = $('minigame-instructions'), mode = mgMode();
+        if (ins && mode) {
+            const ours = Object.values(MG_TEXT).some(t => t[mode] === ins.textContent);
+            if (!ours) ins.dataset.kb = ins.textContent;
+            const want = (m && MG_TEXT[m][mode]) || ins.dataset.kb;
+            if (want && ins.textContent !== want) ins.textContent = want;
         }
     }
 
@@ -515,10 +563,10 @@
     function frame(now) {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
         try { poll(dt); } catch (e) { console.error('[thor] pad', e); }
-        try { fitPopup(); fitPhone(); matchButtons(); minigamePad(); } catch (e) { console.error('[thor] ui', e); }
+        try { fitPopup(); fitPhone(); matchButtons(); minigamePad(); keyHints(); } catch (e) { console.error('[thor] ui', e); }
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
 
-    window.THOR = { poll, sendKey, moveTo, snap, cur, clickables, ui: () => { fitPopup(); fitPhone(true); matchButtons(); minigamePad(); } };
+    window.THOR = { poll, sendKey, moveTo, snap, cur, clickables, ui: () => { fitPopup(); fitPhone(true); matchButtons(); minigamePad(); keyHints(); } };
 })();
